@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.Cursor?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.AnchorPane?>
+
+<?import java.util.ArrayList?>
+<AnchorPane fx:id="mainPane" onKeyPressed="#keyPressed" prefHeight="500.0" prefWidth="700.0" style="-fx-background-color: BLACK;" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="Main">
+   <children>
+      <ImageView fitHeight="523.0" fitWidth="700.0" layoutX="52.0" layoutY="31.0" pickOnBounds="true" preserveRatio="true">
+         <image>
+            <Image url="@imgs/defaultStartScreen.jpg" />
+         </image>
+      </ImageView>
+      <ImageView fx:id="select1Player1" fitHeight="61.0" fitWidth="72.0" layoutX="170.0" layoutY="260.0" pickOnBounds="true" preserveRatio="true">
+         <image>
+            <Image url="@imgs/tankStartScreen.png" />
+         </image>
+      </ImageView>
+      <ImageView fx:id="select2Player2" fitHeight="61.0" fitWidth="72.0" layoutX="170.0" layoutY="291.0" pickOnBounds="true" preserveRatio="true" visible="false">
+         <image>
+            <Image url="@imgs/tankStartScreen.png" />
+         </image>
+      </ImageView>
+      <ImageView fx:id="select3Player3" fitHeight="61.0" fitWidth="72.0" layoutX="170.0" layoutY="322.0" pickOnBounds="true" preserveRatio="true" visible="false">
+         <image>
+            <Image url="@imgs/tankStartScreen.png" />
+         </image>
+      </ImageView>
+      <ImageView fx:id="player1Btn" fitHeight="39.0" fitWidth="269.0" focusTraversable="true" layoutX="250.0" layoutY="267.0" onMouseClicked="#player1MouseClicked" onMouseEntered="#player1MouseEntered" pickOnBounds="true" preserveRatio="true">
+         <cursor>
+            <Cursor fx:constant="HAND" />
+         </cursor>
+      </ImageView>
+      <ImageView fx:id="player2Btn" fitHeight="39.0" fitWidth="269.0" layoutX="250.0" layoutY="302.0" onMouseClicked="#player2MouseClicked" onMouseEntered="#player2MouseEntered" pickOnBounds="true" preserveRatio="true">
+         <cursor>
+            <Cursor fx:constant="HAND" />
+         </cursor>
+      </ImageView>
+      <ImageView fx:id="player3" fitHeight="39.0" fitWidth="269.0" layoutX="250.0" layoutY="333.0" onMouseClicked="#constructionMouseClicked" onMouseEntered="#constructionMouseEntered" pickOnBounds="true" preserveRatio="true">
+         <cursor>
+            <Cursor fx:constant="HAND" />
+         </cursor>
+      </ImageView>
+   </children>
+</AnchorPane>
