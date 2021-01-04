@@ -1,10 +1,9 @@
 import javafx.application.Application;
-import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.image.Image;
+import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -12,9 +11,10 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.AnchorPane;
 import javafx.stage.Stage;
 
-import java.awt.*;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
 import java.io.IOException;
-import java.util.ArrayList;
 
 public class Main extends Application {
 
@@ -22,8 +22,6 @@ public class Main extends Application {
     Scene scene;
 
     private int selectedMode = 1;
-
-    private Robot robot;
 
     @FXML
     private AnchorPane mainPane;
@@ -43,13 +41,28 @@ public class Main extends Application {
     @FXML
     private ImageView player3;
 
-    void openGameWindow() {
+    @FXML
+    private AnchorPane selectTheMap;
+
+    @FXML
+    private Label labelNeedLVL;
+
+    private int numberOfLVL = 0;
+
+    private String urlToFolderWithMaps = ( this.getClass().getClassLoader().getResource( "maps/" ) ).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
+
+    private int allNumberOfLVLs;
+
+    private boolean openGamePane = false;
+
+    void openGameWindow(String nameOfURL) {
         try {
+            selectTheMap.setVisible( false );
             Stage thisStage = (Stage) select1Player1.getScene().getWindow();
             thisStage.close();
 
             FXMLLoader loader = new FXMLLoader();
-            Parent root = FXMLLoader.load( loader.getClassLoader().getResource( "GameRootParent.fxml" ) );
+            Parent root = FXMLLoader.load( loader.getClassLoader().getResource( nameOfURL ) );
             Stage stage = new Stage();
             stage.setTitle( "Tanks" );
             Scene sceneGame = new Scene( root );
@@ -70,12 +83,17 @@ public class Main extends Application {
 
     @FXML
     void constructionMouseClicked(MouseEvent event) {
-
+        openGameWindow( "ConstructMap.fxml" );
     }
 
     @FXML
     void player1MouseClicked(MouseEvent event) {
-        openGameWindow();
+        allNumberOfLVLs = new File(urlToFolderWithMaps).listFiles().length;
+        selectTheMap.setVisible( true );
+        labelNeedLVL.setOnKeyPressed( keyEvent -> {
+            KeyCode code = keyEvent.getCode();
+
+        } );
     }
 
     @FXML
@@ -147,8 +165,40 @@ public class Main extends Application {
                 selectModeVoid( 1, true, false, false );
         }
         else if ( code.equals( KeyCode.ENTER ) ) {
-            if ( selectedMode == 1 ) {
-                openGameWindow();
+            if( openGamePane ) {
+                try {
+                    String url = (this.getClass().getClassLoader().getResource( "needToOpenMap.number" )).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
+                    File mapFile = new File( url );
+                    BufferedWriter writer = new BufferedWriter( new FileWriter( mapFile ) );
+                    writer.write( String.valueOf( numberOfLVL ) );
+                    writer.close();
+                    openGamePane = false;
+                    System.out.println("kjh");
+                    openGameWindow( "GameRootParent.fxml" );
+                } catch (Exception exception) {
+
+                }
+            }
+            else if ( selectedMode == 1 ) {
+                allNumberOfLVLs = new File(urlToFolderWithMaps).listFiles().length;
+                selectTheMap.setVisible( true );
+                openGamePane = true;
+                System.out.println(openGamePane);
+            }
+            else if ( selectedMode == 3 ) {
+                openGameWindow( "ConstructMap.fxml" );
+            }
+        }
+        else if ( code.equals( KeyCode.LEFT ) ) {
+            if ( numberOfLVL>0) {
+                numberOfLVL--;
+                labelNeedLVL.setText( String.valueOf( numberOfLVL ) );
+            }
+        }
+        else if ( code.equals( KeyCode.RIGHT ) ) {
+            if ( numberOfLVL< allNumberOfLVLs ) {
+                numberOfLVL++;
+                labelNeedLVL.setText( String.valueOf( numberOfLVL ) );
             }
         }
     }

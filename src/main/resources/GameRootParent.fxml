@@ -2,13 +2,13 @@
 
 <?import javafx.scene.layout.AnchorPane?>
 <?import javafx.scene.shape.Rectangle?>
-
 <?import java.util.ArrayList?>
+
 <AnchorPane fx:id="gamePane" focusTraversable="true" onKeyPressed="#keyPressed" prefHeight="600.0" prefWidth="800.0" style="-fx-background-color: #000000;" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="GameRootParent">
    <children>
       <AnchorPane focusTraversable="true" prefHeight="600.0" prefWidth="600.0" style="-fx-background-color: #000000;">
          <children>
-            <Rectangle fx:id="tankFirstPlayer" arcHeight="5.0" arcWidth="5.0" fill="#1f93ff96" height="40.0" layoutX="160.0" layoutY="560.0" stroke="#b20c0c00" strokeType="OUTSIDE" width="40.0" />
+            <Rectangle fx:id="tankFirstPlayer" arcHeight="5.0" arcWidth="5.0" fill="#1f93ff96" height="38.0" layoutX="160.0" layoutY="560.0" stroke="#b20c0c00" strokeType="OUTSIDE" width="38.0" />
             <Rectangle fx:id="block01" arcHeight="5.0" arcWidth="5.0" fill="DODGERBLUE" height="40.0" stroke="BLACK" strokeType="INSIDE" strokeWidth="0.0" width="40.0" />
             <Rectangle fx:id="block02" arcHeight="5.0" arcWidth="5.0" fill="DODGERBLUE" height="40.0" layoutX="40.0" stroke="BLACK" strokeType="INSIDE" strokeWidth="0.0" width="40.0" />
             <Rectangle fx:id="block03" arcHeight="5.0" arcWidth="5.0" fill="DODGERBLUE" height="40.0" layoutX="80.0" stroke="BLACK" strokeType="INSIDE" strokeWidth="0.0" width="40.0" />

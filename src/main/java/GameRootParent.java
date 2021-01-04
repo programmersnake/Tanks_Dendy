@@ -1,6 +1,8 @@
 import com.kostin.dendy.map_parser.Parser;
-import javafx.animation.TranslateTransition;
+import javafx.animation.AnimationTimer;
 import javafx.application.Application;
+import javafx.concurrent.Service;
+import javafx.concurrent.Task;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
@@ -8,26 +10,34 @@ import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.AnchorPane;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.ImagePattern;
+import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.Shape;
 import javafx.stage.Stage;
 
-import java.io.IOException;
+import java.io.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 public class GameRootParent extends Application {
 
-    private TranslateTransition translateTransition;
-
     private Parser mapParser = new Parser();
 
-    public Scene scene;
+    private int mapLvl = 0;
 
-    private int mapLvl=1;
+    private String tankFirstPlayerDirectionNow;
+
+    private int tankPowerLVL = 1;
+
+    private long lastShotTime;
+
+    @FXML
+    AnchorPane gamePane;
 
     @FXML
     private Rectangle tankFirstPlayer;
@@ -35,9 +45,18 @@ public class GameRootParent extends Application {
     @FXML
     private ArrayList<Rectangle> blocks;
 
-    private boolean checkShapeCollision(Rectangle block) {
+    /**
+     * 0 - UP
+     * 1 - RIGHT
+     * 2 - DOWN
+     * 3 - LEFT
+     * @param block
+     * @param direction
+     * @return
+     */
+    private boolean checkTankCollision(Rectangle block, int direction) {
         boolean collisionDetected = false;
-        ArrayList<Rectangle> nearestBlocks = getNearestBlocks( block );
+        ArrayList<Rectangle> nearestBlocks = getNearestBlocksNearTheTank( block, direction );
 
         for (Rectangle static_block : nearestBlocks) {
             if ( (static_block.getId().equals( "0" )) || (static_block.getId().equals( "1" )) || (static_block.getId().equals( "2" )) || (static_block.getId().equals( "7" )) ) {
@@ -54,44 +73,68 @@ public class GameRootParent extends Application {
             }
 
             if ( collisionDetected ) {
-                static_block.setFill( Color.RED );
-                block.setFill( Color.BLUE );
+                //static_block.setFill( Color.RED );
+                //block.setFill( Color.BLUE );
             }
         }
         System.out.println( collisionDetected );
         return collisionDetected;
     }
 
-    private ArrayList<Rectangle> getNearestBlocks (Rectangle block) {
-        ArrayList<Rectangle> rectangles = new ArrayList<>();
-        for(int i = 0; i<4; i++) {
-            double xBlock = 0, yBlock = 0;
-            /*if ( i == 0 ) {
-                xBlock = block.getLayoutX() + 1;
-                yBlock = block.getLayoutY() + 1;
-            } else if ( i == 1 ) {
-                xBlock = block.getLayoutX() + 39;
-                yBlock = block.getLayoutY() + 1;
-            } else if ( i == 2 ) {
-                xBlock = block.getLayoutX() + 1;
-                yBlock = block.getLayoutY() + 39;
-            } else if ( i == 3 ) {
-                xBlock = block.getLayoutX() + 39;
-                yBlock = block.getLayoutY() + 39;
-            }*/
-            if ( i == 0 ) {
-                xBlock = block.getLayoutX();
-                yBlock = block.getLayoutY();
-            } else if ( i == 1 ) {
-                xBlock = block.getLayoutX() + 40;
-                yBlock = block.getLayoutY();
-            } else if ( i == 2 ) {
-                xBlock = block.getLayoutX();
-                yBlock = block.getLayoutY() + 40;
-            } else if ( i == 3 ) {
-                xBlock = block.getLayoutX() + 40;
-                yBlock = block.getLayoutY() + 40;
+    private int checkBulletCollision(Circle bullet, String bulletDirection) {
+        int collisionDetected = -1;
+
+        Rectangle nearestBlock = getNearestBlockNearTheBullet(bullet);
+
+        if ( !((nearestBlock.getId().equals( "0" )) || (nearestBlock.getId().equals( "1" )) || (nearestBlock.getId().equals( "2" )) || (nearestBlock.getId().equals( "5" ) || (nearestBlock.getId().equals( "7" )))) ) {
+            Shape intersect = Shape.intersect( bullet, nearestBlock );
+            if ( intersect.getBoundsInLocal().getWidth() != -1 ) {
+                collisionDetected = Integer.valueOf( nearestBlock.getId() );
             }
+
+            if ( collisionDetected!=-1 ) {
+                //nearestBlock.setFill( Color.RED );
+                System.out.println( "Bullet: " + collisionDetected );
+            }
+        }
+        return collisionDetected;
+    }
+
+    private Rectangle getNearestBlockNearTheBullet(Circle bullet) {
+        int xNumber = (int) bullet.getCenterX() / 40;
+        int yNumber = (int) bullet.getCenterY() / 40;
+        int number = yNumber * 15 + xNumber;
+
+        return blocks.get( number );
+    }
+
+    /**
+     * 0 - UP
+     * 1 - RIGHT
+     * 2 - DOWN
+     * 3 - LEFT
+     * @param block
+     * @param direction
+     * @return
+     */
+    private ArrayList<Rectangle> getNearestBlocksNearTheTank(Rectangle block, int direction) {
+        ArrayList<Rectangle> rectangles = new ArrayList<>();
+        for ( int i = direction; i<direction+2; i++) {
+            double xBlock = 0, yBlock = 0;
+            if ( i == 0 || i == 4) {
+                xBlock = block.getLayoutX()+2;
+                yBlock = block.getLayoutY()+2;
+            } else if ( i == 1 ) {
+                xBlock = block.getLayoutX() + 38;
+                yBlock = block.getLayoutY()+2;
+            } else if ( i == 2 ) {
+                xBlock = block.getLayoutX() + 38;
+                yBlock = block.getLayoutY() + 38;
+            } else if ( i == 3 ) {
+                xBlock = block.getLayoutX()+2;
+                yBlock = block.getLayoutY() + 38;
+            }
+
             int xNumber = (int) xBlock / 40;
             int yNumber = (int) yBlock / 40;
             int number = yNumber * 15 + xNumber;
@@ -109,58 +152,185 @@ public class GameRootParent extends Application {
     @FXML
     public void keyPressed(KeyEvent keyEvent) {
         KeyCode code = keyEvent.getCode();
-        int step = 2;
-
-        System.out.println(tankFirstPlayer.getLayoutX()+ " "+tankFirstPlayer.getLayoutY());
+        int STEP_OF_THE_PLAYER_TANK = 2;
 
         switch (code) {
             case UP: {
-                if (tankFirstPlayer.getLayoutY()>0) {
-                    if ( !checkShapeCollision( tankFirstPlayer ) ) {
+                if ( tankFirstPlayer.getLayoutY() > 0 ) {
+                    if ( !checkTankCollision( tankFirstPlayer, 0 ) ) {
                         tankFirstPlayer.setFill( new ImagePattern( new Image( "imgs/tankPlayerUP.png" ) ) );
+                        tankFirstPlayerDirectionNow = "UP";
                         System.out.println( "UP" );
                         double y = tankFirstPlayer.getLayoutY();
-                        y -= step;
+                        y -= STEP_OF_THE_PLAYER_TANK;
                         tankFirstPlayer.setLayoutY( y );
+                        if ( checkTankCollision( tankFirstPlayer, 0 ) ) {
+                            y += STEP_OF_THE_PLAYER_TANK;
+                            tankFirstPlayer.setLayoutY( y );
+                        }
                     }
                 }
                 break;
             }
             case DOWN: {
-                if (tankFirstPlayer.getLayoutY()<560) {
-                    if ( !checkShapeCollision( tankFirstPlayer ) ) {
+                if ( tankFirstPlayer.getLayoutY() < 560 ) {
+                    if ( !checkTankCollision( tankFirstPlayer, 2 ) ) {
                         tankFirstPlayer.setFill( new ImagePattern( new Image( "imgs/tankPlayerDOWN.png" ) ) );
+                        tankFirstPlayerDirectionNow = "DOWN";
                         System.out.println( "DOWN" );
                         double y = tankFirstPlayer.getLayoutY();
-                        y += step;
+                        y += STEP_OF_THE_PLAYER_TANK;
                         tankFirstPlayer.setLayoutY( y );
+                        if ( checkTankCollision( tankFirstPlayer, 2 ) ) {
+                            y -= STEP_OF_THE_PLAYER_TANK;
+                            tankFirstPlayer.setLayoutY( y );
+                        }
                     }
                 }
                 break;
             }
             case LEFT: {
-                if (tankFirstPlayer.getLayoutX()>0) {
-                    if ( !checkShapeCollision( tankFirstPlayer ) ) {
+                if ( tankFirstPlayer.getLayoutX() > 0 ) {
+                    if ( !checkTankCollision( tankFirstPlayer, 3 ) ) {
                         tankFirstPlayer.setFill( new ImagePattern( new Image( "imgs/tankPlayerLEFT.png" ) ) );
+                        tankFirstPlayerDirectionNow = "LEFT";
                         System.out.println( "LEFT" );
                         double x = tankFirstPlayer.getLayoutX();
-                        x -= step;
+                        x -= STEP_OF_THE_PLAYER_TANK;
                         tankFirstPlayer.setLayoutX( x );
+                        if ( checkTankCollision( tankFirstPlayer, 3 ) ) {
+                            x += STEP_OF_THE_PLAYER_TANK;
+                            tankFirstPlayer.setLayoutX( x );
+                        }
                     }
                 }
                 break;
             }
             case RIGHT: {
-                if (tankFirstPlayer.getLayoutX()<560) {
-                    if ( !checkShapeCollision( tankFirstPlayer ) ) {
+                if ( tankFirstPlayer.getLayoutX() < 560 ) {
+                    if ( !checkTankCollision( tankFirstPlayer, 1 ) ) {
                         tankFirstPlayer.setFill( new ImagePattern( new Image( "imgs/tankPlayerRIGHT.png" ) ) );
+                        tankFirstPlayerDirectionNow = "RIGHT";
                         System.out.println( "RIGHT" );
                         double x = tankFirstPlayer.getLayoutX();
-                        x += step;
+                        x += STEP_OF_THE_PLAYER_TANK;
                         tankFirstPlayer.setLayoutX( x );
+                        if ( checkTankCollision( tankFirstPlayer, 1 ) ) {
+                            x -= STEP_OF_THE_PLAYER_TANK;
+                            tankFirstPlayer.setLayoutX( x );
+                        }
                     }
                 }
                 break;
+            }
+            case SPACE: {
+                if ( lastShotTime == 0 || ((System.currentTimeMillis() - lastShotTime) > 900) ) {
+                    lastShotTime = System.currentTimeMillis();
+                    Circle bullet = new Circle();
+                    bullet.setRadius( 3 );
+                    String bulletDirection = tankFirstPlayerDirectionNow;
+                    if ( bulletDirection.equals( "UP" ) ) {
+                        bullet.setCenterX( tankFirstPlayer.getLayoutX() + 20 );
+                        bullet.setCenterY( tankFirstPlayer.getLayoutY() );
+                    } else if ( bulletDirection.equals( "DOWN" ) ) {
+                        bullet.setCenterX( tankFirstPlayer.getLayoutX() + 20 );
+                        bullet.setCenterY( tankFirstPlayer.getLayoutY() + 40 );
+                    } else if ( bulletDirection.equals( "RIGHT" ) ) {
+                        bullet.setCenterX( tankFirstPlayer.getLayoutX() + 40 );
+                        bullet.setCenterY( tankFirstPlayer.getLayoutY() + 20 );
+                    } else if ( bulletDirection.equals( "LEFT" ) ) {
+                        bullet.setCenterX( tankFirstPlayer.getLayoutX() );
+                        bullet.setCenterY( tankFirstPlayer.getLayoutY() + 20 );
+                    }
+                    bullet.setFill( Color.WHITE );
+                    bullet.setVisible( true );
+                    gamePane.getChildren().add( bullet );
+
+                    Service<Void> service = new Service<Void>() {
+                        @Override
+                        protected Task<Void> createTask() {
+                            return new Task<Void>() {
+                                @Override
+                                protected Void call() throws Exception {
+                                    try {
+                                        while (true) {
+                                            if ( bulletDirection.equals( "UP" ) )
+                                                bullet.setCenterY( bullet.getCenterY() - 2 );
+                                            else if ( bulletDirection.equals( "DOWN" ) )
+                                                bullet.setCenterY( bullet.getCenterY() + 2 );
+                                            else if ( bulletDirection.equals( "LEFT" ) )
+                                                bullet.setCenterX( bullet.getCenterX() - 2 );
+                                            else if ( bulletDirection.equals( "RIGHT" ) )
+                                                bullet.setCenterX( bullet.getCenterX() + 2 );
+
+                                            if ( bullet.getCenterX() <= 0 || bullet.getCenterX() >= 600 || bullet.getCenterY() <= 0 || bullet.getCenterY() >= 600 ) {
+                                                bullet.setVisible( false );
+                                                gamePane.getChildren().remove( bullet );
+                                                break;
+                                            }
+                                            // Bullet collision with Metal [3]
+                                            else if ( checkBulletCollision( bullet, bulletDirection ) == 3 ) {
+                                                bullet.setFill( Color.YELLOW );
+                                                if ( tankPowerLVL >= 3 ) {
+                                                    Rectangle nearestBlockNearTheBullet = getNearestBlockNearTheBullet( bullet );
+                                                    nearestBlockNearTheBullet.setVisible( false );
+                                                    nearestBlockNearTheBullet.setId( "2" );
+                                                }
+                                                bullet.setVisible( false );
+                                                gamePane.getChildren().remove( bullet );
+                                                break;
+                                            }
+                                            // Bullet collision with Кирпич [4]
+                                            else if ( checkBulletCollision( bullet, bulletDirection ) == 4 ) {
+                                                bullet.setFill( Color.YELLOW );
+                                                Rectangle nearestBlockNearTheBullet = getNearestBlockNearTheBullet( bullet );
+                                                if ( tankPowerLVL >= 3 ) {
+                                                    nearestBlockNearTheBullet.setVisible( false );
+                                                    nearestBlockNearTheBullet.setId( "2" );
+                                                }
+                                                else if ( bulletDirection.equals( "UP" ) ) {
+                                                    nearestBlockNearTheBullet.setHeight( nearestBlockNearTheBullet.getHeight() - 8 );
+                                                }
+                                                else if ( bulletDirection.equals( "DOWN" ) ) {
+                                                    nearestBlockNearTheBullet.setHeight( nearestBlockNearTheBullet.getHeight() - 8 );
+                                                    nearestBlockNearTheBullet.setLayoutY( nearestBlockNearTheBullet.getLayoutY() + 8 );
+                                                }
+                                                else if ( bulletDirection.equals( "RIGHT" ) ) {
+                                                    nearestBlockNearTheBullet.setWidth( nearestBlockNearTheBullet.getWidth() - 8 );
+                                                    nearestBlockNearTheBullet.setLayoutX( nearestBlockNearTheBullet.getLayoutX() + 8 );
+                                                }
+                                                else if ( bulletDirection.equals( "LEFT" ) ) {
+                                                    nearestBlockNearTheBullet.setWidth( nearestBlockNearTheBullet.getWidth() - 8 );
+                                                }
+                                                bullet.setVisible( false );
+                                                gamePane.getChildren().remove( bullet );
+                                                break;
+                                            }
+                                            // Bullet collision with Bird [6]
+                                            else if ( checkBulletCollision( bullet, bulletDirection ) == 6 ) {
+                                                bullet.setFill( Color.YELLOW );
+                                                System.out.println( "Bird dead! Game Over!" );
+                                                bullet.setVisible( false );
+                                                gamePane.getChildren().remove( bullet );
+                                                break;
+                                            }
+
+
+                                            Thread.sleep( 20 );
+                                        }
+                                    } catch (Exception exception) {
+                                        bullet.setVisible( false );
+                                        gamePane.getChildren().remove( bullet );
+                                    }
+                                    return null;
+                                }
+                            };
+                        }
+                    };
+                    service.start();
+
+                    break;
+                }
             }
         }
     }
@@ -171,6 +341,15 @@ public class GameRootParent extends Application {
     }
 
     private void initializeMapUsingMapFile() {
+        String url = ( this.getClass().getClassLoader().getResource( "needToOpenMap.number" ) ).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
+        File mapFile = new File( url );
+        try {
+            BufferedReader reader = new BufferedReader( new FileReader( mapFile ) );
+            mapLvl = Integer.valueOf( reader.readLine() );
+        } catch (Exception e) {
+            mapLvl = 0;
+        }
+
         List<String> elementsToMap = mapParser.parseMapFile( mapLvl );
         int indexIter = 0;
 
@@ -183,10 +362,12 @@ public class GameRootParent extends Application {
                 case "0":
                     block.setFill( new ImagePattern( new Image( "imgs/mapTextures/grass.png" ) ) );
                     block.setId( "0" );
+                    block.toFront();
                     break;
                 case "1":
                     block.setFill( new ImagePattern( new Image( "imgs/mapTextures/road.png" ) ) );
                     block.setId( "1" );
+                    block.toBack();
                     break;
                 case "2":
                     block.setVisible( false );
@@ -195,25 +376,31 @@ public class GameRootParent extends Application {
                 case "3":
                     block.setFill( new ImagePattern( new Image( "imgs/mapTextures/metal.png" ) ) );
                     block.setId( "3" );
+                    block.toFront();
                     break;
                 case "4":
                     block.setFill( new ImagePattern( new Image( "imgs/mapTextures/blocks.png" ) ) );
                     block.setId( "4" );
+                    block.toFront();
                     break;
                 case "5":
                     block.setFill( new ImagePattern( new Image( "imgs/mapTextures/water.png" ) ) );
                     block.setId( "5" );
+                    block.toBack();
                     break;
                 case "6":
                     block.setFill( new ImagePattern( new Image( "imgs/mapTextures/bird.png" ) ) );
                     block.setId( "6" );
+                    block.toFront();
                     break;
                 case "7":
                     block.setFill( new ImagePattern( new Image( "imgs/mapTextures/spawnNewEnemyTank.png" ) ) );
                     block.setId( "7" );
+                    block.toBack();
                     break;
                 case "8":
                     block.setFill( new ImagePattern( new Image( "imgs/tankPlayerUP.png" ) ) );
+                    tankFirstPlayerDirectionNow = "UP";
                     block.setId( "8" );
                     break;
                 default:
@@ -235,23 +422,34 @@ public class GameRootParent extends Application {
         FXMLLoader loader = new FXMLLoader();
         Parent root = FXMLLoader.load( Objects.requireNonNull( loader.getClassLoader().getResource( "GameRootParent.fxml" ) ) );
         stage.setTitle( "Tanks" );
-        scene = new Scene(root);
+        Scene scene = new Scene(root);
 
         stage.setScene( scene );
-/*
-        new AnimationTimer() {
 
-            @Override
-            public void handle(long l) {
-                System.out.println(343);
-            }
-        }.start();*/
-
-        stage.setFullScreen( true );
         stage.setResizable( false );
         stage.setOnCloseRequest( windowEvent -> {
+
+            FXMLLoader loaderr = new FXMLLoader();
+            try {
+                Parent roott = FXMLLoader.load( loaderr.getClassLoader().getResource( "Main.fxml" ) );
+
+                Stage stageg = new Stage();
+                stageg.setTitle( "Tanks" );
+                Scene sceneGame = new Scene( roott );
+                stageg.setScene( sceneGame );
+
+                stageg.setResizable( false );
+                stageg.setOnCloseRequest( windowEvent1 -> {
+                    stageg.close();
+                    System.exit( 0 );
+                } );
+
+                stageg.show();
+            } catch (IOException e) {
+                e.printStackTrace();
+            }
+
             stage.close();
-            //System.exit( 0 );
         } );
 
         stage.show();
@@ -259,255 +457,3 @@ public class GameRootParent extends Application {
     //  По-щучьему веленью, по-моему хотенью игра Работай!
 
 }
-
-
-
-
-/*
-<fx:define>
-<ArrayList fx:id="blocks">
-<fx:reference source="block01" />
-<fx:reference source="block02" />
-<fx:reference source="block03" />
-<fx:reference source="block04" />
-<fx:reference source="block05" />
-<fx:reference source="block06" />
-<fx:reference source="block07" />
-<fx:reference source="block08" />
-<fx:reference source="block09" />
-<fx:reference source="block010" />
-<fx:reference source="block011" />
-<fx:reference source="block012" />
-<fx:reference source="block013" />
-<fx:reference source="block014" />
-<fx:reference source="block015" />
-
-<fx:reference source="block11"/>
-<fx:reference source="block12"/>
-<fx:reference source="block13"/>
-<fx:reference source="block14"/>
-<fx:reference source="block15"/>
-<fx:reference source="block16"/>
-<fx:reference source="block17"/>
-<fx:reference source="block18"/>
-<fx:reference source="block19"/>
-<fx:reference source="block110"/>
-<fx:reference source="block111"/>
-<fx:reference source="block112"/>
-<fx:reference source="block113"/>
-<fx:reference source="block114"/>
-<fx:reference source="block115"/>
-
-<fx:reference source="block21"/>
-<fx:reference source="block22"/>
-<fx:reference source="block23"/>
-<fx:reference source="block24"/>
-<fx:reference source="block25"/>
-<fx:reference source="block26"/>
-<fx:reference source="block27"/>
-<fx:reference source="block28"/>
-<fx:reference source="block29"/>
-<fx:reference source="block210"/>
-<fx:reference source="block211"/>
-<fx:reference source="block212"/>
-<fx:reference source="block213"/>
-<fx:reference source="block214"/>
-<fx:reference source="block215"/>
-
-
-<fx:reference source="block31"/>
-<fx:reference source="block32"/>
-<fx:reference source="block33"/>
-<fx:reference source="block34"/>
-<fx:reference source="block35"/>
-<fx:reference source="block36"/>
-<fx:reference source="block37"/>
-<fx:reference source="block38"/>
-<fx:reference source="block39"/>
-<fx:reference source="block310"/>
-<fx:reference source="block311"/>
-<fx:reference source="block312"/>
-<fx:reference source="block313"/>
-<fx:reference source="block314"/>
-<fx:reference source="block315"/>
-
-<fx:reference source="block41"/>
-<fx:reference source="block42"/>
-<fx:reference source="block43"/>
-<fx:reference source="block44"/>
-<fx:reference source="block45"/>
-<fx:reference source="block46"/>
-<fx:reference source="block47"/>
-<fx:reference source="block48"/>
-<fx:reference source="block49"/>
-<fx:reference source="block410"/>
-<fx:reference source="block411"/>
-<fx:reference source="block412"/>
-<fx:reference source="block413"/>
-<fx:reference source="block414"/>
-<fx:reference source="block415"/>
-
-
-<fx:reference source="block51"/>
-<fx:reference source="block52"/>
-<fx:reference source="block53"/>
-<fx:reference source="block54"/>
-<fx:reference source="block55"/>
-<fx:reference source="block56"/>
-<fx:reference source="block57"/>
-<fx:reference source="block58"/>
-<fx:reference source="block59"/>
-<fx:reference source="block510"/>
-<fx:reference source="block511"/>
-<fx:reference source="block512"/>
-<fx:reference source="block513"/>
-<fx:reference source="block514"/>
-<fx:reference source="block515"/>
-
-<fx:reference source="block61"/>
-<fx:reference source="block62"/>
-<fx:reference source="block63"/>
-<fx:reference source="block64"/>
-<fx:reference source="block65"/>
-<fx:reference source="block66"/>
-<fx:reference source="block67"/>
-<fx:reference source="block68"/>
-<fx:reference source="block69"/>
-<fx:reference source="block610"/>
-<fx:reference source="block611"/>
-<fx:reference source="block612"/>
-<fx:reference source="block613"/>
-<fx:reference source="block614"/>
-<fx:reference source="block615"/>
-
-<fx:reference source="block71"/>
-<fx:reference source="block72"/>
-<fx:reference source="block73"/>
-<fx:reference source="block74"/>
-<fx:reference source="block75"/>
-<fx:reference source="block76"/>
-<fx:reference source="block77"/>
-<fx:reference source="block78"/>
-<fx:reference source="block79"/>
-<fx:reference source="block710"/>
-<fx:reference source="block711"/>
-<fx:reference source="block712"/>
-<fx:reference source="block713"/>
-<fx:reference source="block714"/>
-<fx:reference source="block715"/>
-
-<fx:reference source="block81"/>
-<fx:reference source="block82"/>
-<fx:reference source="block83"/>
-<fx:reference source="block84"/>
-<fx:reference source="block85"/>
-<fx:reference source="block86"/>
-<fx:reference source="block87"/>
-<fx:reference source="block88"/>
-<fx:reference source="block89"/>
-<fx:reference source="block810"/>
-<fx:reference source="block811"/>
-<fx:reference source="block812"/>
-<fx:reference source="block813"/>
-<fx:reference source="block814"/>
-<fx:reference source="block815"/>
-
-<fx:reference source="block91"/>
-<fx:reference source="block92"/>
-<fx:reference source="block93"/>
-<fx:reference source="block94"/>
-<fx:reference source="block95"/>
-<fx:reference source="block96"/>
-<fx:reference source="block97"/>
-<fx:reference source="block98"/>
-<fx:reference source="block99"/>
-<fx:reference source="block910"/>
-<fx:reference source="block911"/>
-<fx:reference source="block912"/>
-<fx:reference source="block913"/>
-<fx:reference source="block914"/>
-<fx:reference source="block915"/>
-
-
-<fx:reference source="block101"/>
-<fx:reference source="block102"/>
-<fx:reference source="block103"/>
-<fx:reference source="block104"/>
-<fx:reference source="block105"/>
-<fx:reference source="block106"/>
-<fx:reference source="block107"/>
-<fx:reference source="block108"/>
-<fx:reference source="block109"/>
-<fx:reference source="block1010"/>
-<fx:reference source="block1011"/>
-<fx:reference source="block1012"/>
-<fx:reference source="block1013"/>
-<fx:reference source="block1014"/>
-<fx:reference source="block1015"/>
-
-<fx:reference source="block11111"/>
-<fx:reference source="block11222"/>
-<fx:reference source="block11333"/>
-<fx:reference source="block11444"/>
-<fx:reference source="block11555"/>
-<fx:reference source="block116"/>
-<fx:reference source="block117"/>
-<fx:reference source="block118"/>
-<fx:reference source="block119"/>
-<fx:reference source="block1110"/>
-<fx:reference source="block1111"/>
-<fx:reference source="block1112"/>
-<fx:reference source="block1113"/>
-<fx:reference source="block1114"/>
-<fx:reference source="block1115"/>
-
-<fx:reference source="block121"/>
-<fx:reference source="block122"/>
-<fx:reference source="block123"/>
-<fx:reference source="block124"/>
-<fx:reference source="block125"/>
-<fx:reference source="block126"/>
-<fx:reference source="block127"/>
-<fx:reference source="block128"/>
-<fx:reference source="block129"/>
-<fx:reference source="block1210"/>
-<fx:reference source="block1211"/>
-<fx:reference source="block1212"/>
-<fx:reference source="block1213"/>
-<fx:reference source="block1214"/>
-<fx:reference source="block1215"/>
-
-<fx:reference source="block131"/>
-<fx:reference source="block132"/>
-<fx:reference source="block133"/>
-<fx:reference source="block134"/>
-<fx:reference source="block135"/>
-<fx:reference source="block136"/>
-<fx:reference source="block137"/>
-<fx:reference source="block138"/>
-<fx:reference source="block139"/>
-<fx:reference source="block1310"/>
-<fx:reference source="block1311"/>
-<fx:reference source="block1312"/>
-<fx:reference source="block1313"/>
-<fx:reference source="block1314"/>
-<fx:reference source="block1315"/>
-
-<fx:reference source="block141"/>
-<fx:reference source="block142"/>
-<fx:reference source="block143"/>
-<fx:reference source="block144"/>
-<fx:reference source="tankFirstPlayer"/>
-<fx:reference source="block146"/>
-<fx:reference source="block147"/>
-<fx:reference source="block148"/>
-<fx:reference source="block149"/>
-<fx:reference source="block1410"/>
-<fx:reference source="tankSecondPlayer"/>
-<fx:reference source="block1412"/>
-<fx:reference source="block1413"/>
-<fx:reference source="block1414"/>
-<fx:reference source="block1415"/>
-</ArrayList>
-</fx:define>
-*/
