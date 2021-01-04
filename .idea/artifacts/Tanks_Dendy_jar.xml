@@ -1,0 +1,11 @@
+<component name="ArtifactManager">
+  <artifact name="Tanks Dendy:jar">
+    <output-path>$PROJECT_DIR$/out/artifacts/Tanks_Dendy_jar</output-path>
+    <root id="root">
+      <element id="archive" name="Tanks Dendy.jar">
+        <element id="module-output" name="Tanks Dendy" />
+      </element>
+      <element id="library" level="project" name="lib" />
+    </root>
+  </artifact>
+</component>
