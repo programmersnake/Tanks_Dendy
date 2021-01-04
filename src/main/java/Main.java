@@ -1,10 +1,9 @@
 import javafx.application.Application;
-import javafx.event.EventHandler;
 import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.image.Image;
+import javafx.scene.control.Label;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -12,44 +11,55 @@ import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.AnchorPane;
 import javafx.stage.Stage;
 
-import java.awt.*;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileWriter;
 import java.io.IOException;
-import java.util.ArrayList;
+import java.nio.file.Paths;
 
 public class Main extends Application {
 
-    @FXML
-    Scene scene;
-
-    private int selectedMode = 1;
-
-    private Robot robot;
-
-    @FXML
-    private AnchorPane mainPane;
+    private int selectedMode;
+    private int allAvailableLevels;
+    private int changedLevelNumber;
+    private String pathToMaps;
+    private boolean openGamePane;
 
     public ImageView select1Player1;
-
     public ImageView select2Player2;
-
     public ImageView select3Player3;
 
     @FXML
+    Scene scene;
+    @FXML
+    private AnchorPane mainPane;
+    @FXML
     private ImageView player1Btn;
-
     @FXML
     private ImageView player2Btn;
-
     @FXML
     private ImageView player3;
+    @FXML
+    private AnchorPane selectTheMap;
+    @FXML
+    private Label labelNeedLVL;
 
-    void openGameWindow() {
+    public Main() {
+        selectedMode = 1;
+        openGamePane = false;
+        pathToMaps =  ( this.getClass().getClassLoader().getResource( "maps/" ) ).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
+//        Path path = Paths.get( "src/main/resources/maps" ).toAbsolutePath();
+//        pathToMaps = path.toString();
+    }
+
+    private void openGameWindow(String nameOfURL) {
         try {
+            selectTheMap.setVisible( false );
             Stage thisStage = (Stage) select1Player1.getScene().getWindow();
             thisStage.close();
 
             FXMLLoader loader = new FXMLLoader();
-            Parent root = FXMLLoader.load( loader.getClassLoader().getResource( "GameRootParent.fxml" ) );
+            Parent root = FXMLLoader.load( loader.getClassLoader().getResource( nameOfURL ) );
             Stage stage = new Stage();
             stage.setTitle( "Tanks" );
             Scene sceneGame = new Scene( root );
@@ -63,19 +73,24 @@ public class Main extends Application {
 
             stage.show();
         }
-        catch (Exception ex) {
+        catch (Exception exception) {
 
         }
     }
 
     @FXML
     void constructionMouseClicked(MouseEvent event) {
-
+        openGameWindow( "ConstructMap.fxml" );
     }
 
     @FXML
     void player1MouseClicked(MouseEvent event) {
-        openGameWindow();
+        allAvailableLevels = new File( pathToMaps ).listFiles().length;
+        selectTheMap.setVisible( true );
+        labelNeedLVL.setOnKeyPressed( keyEvent -> {
+            KeyCode code = keyEvent.getCode();
+
+        } );
     }
 
     @FXML
@@ -147,8 +162,42 @@ public class Main extends Application {
                 selectModeVoid( 1, true, false, false );
         }
         else if ( code.equals( KeyCode.ENTER ) ) {
-            if ( selectedMode == 1 ) {
-                openGameWindow();
+            System.out.println("DDDDDDDD");
+            if( openGamePane ) {
+                try {
+                    File url = Paths.get( "src/main/resources/needToOpenMap.number" ).toAbsolutePath().toFile();
+//                    String url = (this.getClass().getClassLoader().getResource( "needToOpenMap.number" )).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
+                    File mapFile = url;
+                    BufferedWriter writer = new BufferedWriter( new FileWriter( mapFile ) );
+                    writer.write( String.valueOf( changedLevelNumber ) );
+                    writer.close();
+                    openGamePane = false;
+                    System.out.println("kjh");
+                    openGameWindow( "GameRootParent.fxml" );
+                } catch (Exception exception) {
+                    System.out.println(exception);
+                }
+            }
+            else if ( selectedMode == 1 ) {
+                allAvailableLevels = new File( pathToMaps ).listFiles().length;
+                selectTheMap.setVisible( true );
+                openGamePane = true;
+                System.out.println(openGamePane);
+            }
+            else if ( selectedMode == 3 ) {
+                openGameWindow( "ConstructMap.fxml" );
+            }
+        }
+        else if ( code.equals( KeyCode.LEFT ) ) {
+            if ( changedLevelNumber >0) {
+                changedLevelNumber--;
+                labelNeedLVL.setText( String.valueOf( changedLevelNumber ) );
+            }
+        }
+        else if ( code.equals( KeyCode.RIGHT ) ) {
+            if ( changedLevelNumber < allAvailableLevels ) {
+                changedLevelNumber++;
+                labelNeedLVL.setText( String.valueOf( changedLevelNumber ) );
             }
         }
     }
