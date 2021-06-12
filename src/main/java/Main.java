@@ -10,6 +10,7 @@ import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.AnchorPane;
 import javafx.stage.Stage;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -17,13 +18,14 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.file.Paths;
 
+@Slf4j
 public class Main extends Application {
 
     private int selectedMode;
     private int allAvailableLevels;
     private int changedLevelNumber;
     private String pathToMaps;
-    private boolean openGamePane;
+    private boolean isOpenGamePane;
 
     public ImageView select1Player1;
     public ImageView select2Player2;
@@ -46,41 +48,43 @@ public class Main extends Application {
 
     public Main() {
         selectedMode = 1;
-        openGamePane = false;
-        pathToMaps =  ( this.getClass().getClassLoader().getResource( "maps/" ) ).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
-//        Path path = Paths.get( "src/main/resources/maps" ).toAbsolutePath();
-//        pathToMaps = path.toString();
-    }
+        isOpenGamePane = false;
+//        pathToMaps =  ( this.getClass().getClassLoader().getResource( "maps/" ) ).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
+        pathToMaps = Paths.get( "src/main/resources/maps/" ).toAbsolutePath().toString();
 
-    private void openGameWindow(String nameOfURL) {
-        try {
-            selectTheMap.setVisible( false );
-            Stage thisStage = (Stage) select1Player1.getScene().getWindow();
-            thisStage.close();
-
-            FXMLLoader loader = new FXMLLoader();
-            Parent root = FXMLLoader.load( loader.getClassLoader().getResource( nameOfURL ) );
-            Stage stage = new Stage();
-            stage.setTitle( "Tanks" );
-            Scene sceneGame = new Scene( root );
-            stage.setScene( sceneGame );
-
-            stage.setResizable( false );
-            stage.setOnCloseRequest( windowEvent -> {
-                stage.close();
-                System.exit( 0 );
-            } );
-
-            stage.show();
-        }
-        catch (Exception exception) {
-
-        }
     }
 
     @FXML
     void constructionMouseClicked(MouseEvent event) {
         openGameWindow( "ConstructMap.fxml" );
+    }
+
+    private void openGameWindow(String nameOfURL) {
+        try {
+            selectTheMap.setVisible( false );
+            Stage currentStage = (Stage) select1Player1.getScene().getWindow();
+            currentStage.close();
+
+            FXMLLoader loader = new FXMLLoader();
+            Parent root = FXMLLoader.load( loader.getClassLoader().getResource( nameOfURL ) );
+
+            Stage newStage = new Stage();
+            Scene newSceneGame = new Scene( root );
+
+            newStage.setTitle( "Tanks" );
+
+            newStage.setScene( newSceneGame );
+            newStage.setResizable( false );
+            newStage.setOnCloseRequest( windowEvent -> {
+                newStage.close();
+//                System.exit( 0 );
+            } );
+
+            newStage.show();
+        }
+        catch (Exception exception) {
+            log.info( exception.toString() );
+        }
     }
 
     @FXML
@@ -91,19 +95,18 @@ public class Main extends Application {
             KeyCode code = keyEvent.getCode();
 
         } );
+        System.out.println("All " + allAvailableLevels);
     }
 
     @FXML
-    void player2MouseClicked(MouseEvent event) {
-
-    }
+    void player2MouseClicked(MouseEvent event) {}
 
     @FXML
-    public void selectModeVoid(int selectedModeInt, boolean f, boolean s, boolean t) {
-        selectedMode = selectedModeInt;
-        select1Player1.setVisible( f );
-        select2Player2.setVisible( s );
-        select3Player3.setVisible( t );
+    public void selectModeVoid(int selectedMode, boolean firstPlayer, boolean secondPlayer, boolean thirdPlayer) {
+        this.selectedMode = selectedMode;
+        select1Player1.setVisible( firstPlayer );
+        select2Player2.setVisible( secondPlayer );
+        select3Player3.setVisible( thirdPlayer );
     }
 
     @FXML
@@ -119,27 +122,6 @@ public class Main extends Application {
     @FXML
     void constructionMouseEntered(MouseEvent event) {
         selectModeVoid( 3, false, false, true );
-    }
-
-    public static void main(String[] args) {
-        launch( args );
-    }
-
-    @Override
-    public void start(Stage stage) throws IOException {
-        FXMLLoader loader = new FXMLLoader();
-        Parent root = FXMLLoader.load( loader.getClassLoader().getResource( "Main.fxml" ) );
-        stage.setTitle( "Tanks" );
-        scene = new Scene(root);
-        stage.setScene( scene );
-
-        stage.setResizable( false );
-        stage.setOnCloseRequest( windowEvent -> {
-            stage.close();
-            //System.exit( 0 );
-        } );
-
-        stage.show();
     }
 
     @FXML
@@ -162,17 +144,13 @@ public class Main extends Application {
                 selectModeVoid( 1, true, false, false );
         }
         else if ( code.equals( KeyCode.ENTER ) ) {
-            System.out.println("DDDDDDDD");
-            if( openGamePane ) {
+            if( isOpenGamePane ) {
                 try {
-                    File url = Paths.get( "src/main/resources/needToOpenMap.number" ).toAbsolutePath().toFile();
-//                    String url = (this.getClass().getClassLoader().getResource( "needToOpenMap.number" )).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
-                    File mapFile = url;
-                    BufferedWriter writer = new BufferedWriter( new FileWriter( mapFile ) );
+                    File pathToMaps = Paths.get( "src/main/resources/needToOpenMap.number" ).toAbsolutePath().toFile();
+                    BufferedWriter writer = new BufferedWriter( new FileWriter( pathToMaps ) );
                     writer.write( String.valueOf( changedLevelNumber ) );
                     writer.close();
-                    openGamePane = false;
-                    System.out.println("kjh");
+                    isOpenGamePane = false;
                     openGameWindow( "GameRootParent.fxml" );
                 } catch (Exception exception) {
                     System.out.println(exception);
@@ -181,8 +159,8 @@ public class Main extends Application {
             else if ( selectedMode == 1 ) {
                 allAvailableLevels = new File( pathToMaps ).listFiles().length;
                 selectTheMap.setVisible( true );
-                openGamePane = true;
-                System.out.println(openGamePane);
+                isOpenGamePane = true;
+                System.out.println( isOpenGamePane );
             }
             else if ( selectedMode == 3 ) {
                 openGameWindow( "ConstructMap.fxml" );
@@ -200,5 +178,26 @@ public class Main extends Application {
                 labelNeedLVL.setText( String.valueOf( changedLevelNumber ) );
             }
         }
+    }
+
+    public static void main(String[] args) {
+        launch( args );
+    }
+
+    @Override
+    public void start(Stage stage) throws IOException {
+        FXMLLoader loader = new FXMLLoader();
+        Parent root = FXMLLoader.load( loader.getClassLoader().getResource( "Main.fxml" ) );
+        stage.setTitle( "Tanks" );
+        scene = new Scene(root);
+        stage.setScene( scene );
+
+        stage.setResizable( false );
+        stage.setOnCloseRequest( windowEvent -> {
+            stage.close();
+            //System.exit( 0 );
+        } );
+
+        stage.show();
     }
 }

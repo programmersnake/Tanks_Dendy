@@ -320,6 +320,9 @@ public class GameRootParent extends Application {
 
                                             Thread.sleep( 20 );
                                         }
+                                        services.forEach( service -> {
+                                            System.out.println(service.isRunning());
+                                        } );
                                     } catch (Exception exception) {
                                         bullet.setVisible( false );
                                         gamePane.getChildren().remove( bullet );
