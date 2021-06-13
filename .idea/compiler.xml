@@ -8,6 +8,7 @@
         <outputRelativeToContentRoot value="true" />
         <module name="Tanks Dendy" />
         <module name="Tanks Dendi" />
+        <module name="Tanks_Dendy" />
       </profile>
     </annotationProcessing>
     <bytecodeTargetLevel target="13" />

@@ -1,18 +1,20 @@
 package com.kostin.dendy.map_parser;
 
 import java.io.*;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
 public class Parser {
 
-    private String urlToFolderWithMaps = ( this.getClass().getClassLoader().getResource( "maps/" ) ).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
+    private String pathToMaps = Paths.get( "src/main/resources/maps/" ).toAbsolutePath().toString();
 
     public List<String> parseMapFile(int mapLVL) {
         List<String> elementsFromMap = new ArrayList<>();
         try {
-            File mapFile = new File( urlToFolderWithMaps +"LVL"+mapLVL+".map" );
+            System.out.println(pathToMaps+"/");
+            File mapFile = new File( Paths.get( "src/main/resources/maps/" + "LVL" + mapLVL + ".map" ).toAbsolutePath().toString() );
             BufferedReader reader = new BufferedReader( new FileReader( mapFile ) );
             Stream<String> lines = reader.lines();
             lines.forEach( line -> {
@@ -33,8 +35,8 @@ public class Parser {
 
     public List<String> saveNewMapFile(List<String> elementsFromMap) {
         try {
-            int mapLVL = new File(urlToFolderWithMaps).listFiles().length;
-            File mapFile = new File( urlToFolderWithMaps +"LVL"+(mapLVL+1)+".map" );
+            int mapLVL = new File(pathToMaps).listFiles().length;
+            File mapFile = new File( Paths.get( "src/main/resources/maps/" + "LVL" + (mapLVL+1) + ".map" ).toAbsolutePath().toString() );
             BufferedWriter writer = new BufferedWriter( new FileWriter( mapFile ) );
 
             for (int i = 0; i<225; i+=15) {

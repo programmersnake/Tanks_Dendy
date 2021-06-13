@@ -19,6 +19,7 @@ import javafx.scene.shape.Shape;
 import javafx.stage.Stage;
 
 import java.io.*;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -320,6 +321,9 @@ public class GameRootParent extends Application {
 
                                             Thread.sleep( 20 );
                                         }
+                                        services.forEach( service -> {
+                                            System.out.println(service.isRunning());
+                                        } );
                                     } catch (Exception exception) {
                                         bullet.setVisible( false );
                                         gamePane.getChildren().remove( bullet );
@@ -347,75 +351,75 @@ int numberOfBullet = 0;
     private void initializeMapUsingMapFile() {
         System.out.println("Init2");
         try {
-            String url = ( this.getClass().getClassLoader().getResource( "needToOpenMap.number" ) ).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
+            String url = Paths.get( "src/main/resources/needToOpenMap.number" ).toAbsolutePath().toString();
             File mapFile = new File( url );
             BufferedReader reader = new BufferedReader( new FileReader( mapFile ) );
             mapLvl = Integer.valueOf( reader.readLine() );
+
+            List<String> elementsToMap = mapParser.parseMapFile( mapLvl );
+            int indexIter = 0;
+
+            for(Rectangle block : blocks) {
+                block.setVisible( true );
+                block.setId( "-1" );
+                String element = elementsToMap.get( indexIter );
+
+                switch (element) {
+                    case "0":
+                        block.setFill( new ImagePattern( new Image( "imgs/mapTextures/grass.png" ) ) );
+                        block.setId( "0" );
+                        block.toFront();
+                        break;
+                    case "1":
+                        block.setFill( new ImagePattern( new Image( "imgs/mapTextures/road.png" ) ) );
+                        block.setId( "1" );
+                        block.toBack();
+                        break;
+                    case "2":
+                        block.setVisible( false );
+                        block.setId( "2" );
+                        break;
+                    case "3":
+                        block.setFill( new ImagePattern( new Image( "imgs/mapTextures/metal.png" ) ) );
+                        block.setId( "3" );
+                        block.toFront();
+                        break;
+                    case "4":
+                        block.setFill( new ImagePattern( new Image( "imgs/mapTextures/blocks.png" ) ) );
+                        block.setId( "4" );
+                        block.toFront();
+                        break;
+                    case "5":
+                        block.setFill( new ImagePattern( new Image( "imgs/mapTextures/water.png" ) ) );
+                        block.setId( "5" );
+                        block.toBack();
+                        break;
+                    case "6":
+                        block.setFill( new ImagePattern( new Image( "imgs/mapTextures/bird.png" ) ) );
+                        block.setId( "6" );
+                        block.toFront();
+                        break;
+                    case "7":
+                        block.setFill( new ImagePattern( new Image( "imgs/mapTextures/spawnNewEnemyTank.png" ) ) );
+                        block.setId( "7" );
+                        block.toBack();
+                        break;
+                    case "8":
+                        block.setFill( new ImagePattern( new Image( "imgs/tankPlayerUP.png" ) ) );
+                        tankFirstPlayerDirectionNow = "UP";
+                        block.setId( "8" );
+                        break;
+                    default:
+                        block.setVisible( false );
+                        block.setId( "9" );
+                        break;
+                }
+
+                indexIter++;
+            }
         } catch (Exception exception) {
             mapLvl = 0;
             System.out.println(exception);
-        }
-
-        List<String> elementsToMap = mapParser.parseMapFile( mapLvl );
-        int indexIter = 0;
-
-        for(Rectangle block : blocks) {
-            block.setVisible( true );
-            block.setId( "-1" );
-            String element = elementsToMap.get( indexIter );
-
-            switch (element) {
-                case "0":
-                    block.setFill( new ImagePattern( new Image( "imgs/mapTextures/grass.png" ) ) );
-                    block.setId( "0" );
-                    block.toFront();
-                    break;
-                case "1":
-                    block.setFill( new ImagePattern( new Image( "imgs/mapTextures/road.png" ) ) );
-                    block.setId( "1" );
-                    block.toBack();
-                    break;
-                case "2":
-                    block.setVisible( false );
-                    block.setId( "2" );
-                    break;
-                case "3":
-                    block.setFill( new ImagePattern( new Image( "imgs/mapTextures/metal.png" ) ) );
-                    block.setId( "3" );
-                    block.toFront();
-                    break;
-                case "4":
-                    block.setFill( new ImagePattern( new Image( "imgs/mapTextures/blocks.png" ) ) );
-                    block.setId( "4" );
-                    block.toFront();
-                    break;
-                case "5":
-                    block.setFill( new ImagePattern( new Image( "imgs/mapTextures/water.png" ) ) );
-                    block.setId( "5" );
-                    block.toBack();
-                    break;
-                case "6":
-                    block.setFill( new ImagePattern( new Image( "imgs/mapTextures/bird.png" ) ) );
-                    block.setId( "6" );
-                    block.toFront();
-                    break;
-                case "7":
-                    block.setFill( new ImagePattern( new Image( "imgs/mapTextures/spawnNewEnemyTank.png" ) ) );
-                    block.setId( "7" );
-                    block.toBack();
-                    break;
-                case "8":
-                    block.setFill( new ImagePattern( new Image( "imgs/tankPlayerUP.png" ) ) );
-                    tankFirstPlayerDirectionNow = "UP";
-                    block.setId( "8" );
-                    break;
-                default:
-                    block.setVisible( false );
-                    block.setId( "9" );
-                    break;
-            }
-
-            indexIter++;
         }
     }
 

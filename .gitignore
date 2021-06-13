@@ -1,2 +1,42 @@
-# Project exclude paths
-/target/
+HELP.md
+target/
+**/*.csv
+**/*model*.zip
+**/*MODEL*.zip
+!**/prices-split-adjusted*.csv
+!.mvn/wrapper/maven-wrapper.jar
+/.mvn/
+/mvnw
+mvnw.cmd
+.~lock.result.csv#
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+*.xml
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
