@@ -87,9 +87,6 @@ public class Main extends Application {
     void player1MouseClicked(MouseEvent event) {
         allAvailableLevels = new File( pathToMaps ).listFiles().length;
         selectTheMap.setVisible( true );
-//        labelNeedLVL.setOnKeyPressed( keyEvent -> {
-//            KeyCode code = keyEvent.getCode();
-//        } );
         log.info("All available maps: " + allAvailableLevels);
     }
 

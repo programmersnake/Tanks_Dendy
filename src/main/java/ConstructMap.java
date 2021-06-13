@@ -1,4 +1,4 @@
-import com.kostin.dendy.map_parser.Parser;
+import com.kostin.dendy.map_parser.MapParser;
 import javafx.application.Application;
 import javafx.event.ActionEvent;
 import javafx.fxml.FXML;
@@ -13,14 +13,19 @@ import javafx.scene.paint.Color;
 import javafx.scene.paint.ImagePattern;
 import javafx.scene.shape.Rectangle;
 import javafx.stage.Stage;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Objects;
 
+@Slf4j
 public class ConstructMap extends Application {
+    private final double STROKE_WIDTH = 2;
 
-    private Parser parser = new Parser();
+    private MapParser mapParser = new MapParser();
+    private int activeBlockID;
+    private int textureLastID=2;
 
     @FXML
     public AnchorPane gamePane;
@@ -28,50 +33,63 @@ public class ConstructMap extends Application {
     @FXML
     public ArrayList<Rectangle> blocks;
 
-    private int activeBlockID;
-    private int textureLastID=2;
+    @FXML
+    void initialize() {
+        initializeMapUsingMapFile();
+    }
+
+    private void initializeMapUsingMapFile() {
+        for (Rectangle block : blocks) {
+            block.setFill( Color.BLACK );
+            block.setStroke( Color.WHITE );
+            block.setId( "2" );
+        }
+        activeBlockID = 0;
+        Rectangle activeBlock = blocks.get( activeBlockID );
+        activeBlock.setStrokeWidth( STROKE_WIDTH );
+    }
 
     @FXML
     public void keyPressed(KeyEvent keyEvent) {
         KeyCode code = keyEvent.getCode();
-        double strokeWidthIfBlockIsActive = 2;
-        System.out.println("fsf");
 
         switch (code) {
             case UP: {
                 if ( activeBlockID > 15 ) {
-                    setNewActiveBlock( strokeWidthIfBlockIsActive, -15, blocks.get( activeBlockID ) );
+                    setNewActiveBlock( STROKE_WIDTH, -15, blocks.get( activeBlockID ) );
                 }
                 break;
             }
             case DOWN: {
                 if ( activeBlockID < 210 ) {
-                    setNewActiveBlock( strokeWidthIfBlockIsActive, 15, blocks.get( activeBlockID ) );
+                    setNewActiveBlock( STROKE_WIDTH, 15, blocks.get( activeBlockID ) );
                 }
                 break;
             }
             case LEFT: {
                 if ( activeBlockID > 0 ) {
-                    setNewActiveBlock( strokeWidthIfBlockIsActive, -1, blocks.get( activeBlockID ) );
+                    setNewActiveBlock( STROKE_WIDTH, -1, blocks.get( activeBlockID ) );
                 }
                 break;
             }
             case RIGHT: {
                 if ( activeBlockID < 224 ) {
-                    setNewActiveBlock( strokeWidthIfBlockIsActive, 1, blocks.get( activeBlockID ) );
+                    setNewActiveBlock( STROKE_WIDTH, 1, blocks.get( activeBlockID ) );
                 }
                 break;
             }
             case SPACE: {
                 Rectangle activeBlock = blocks.get( activeBlockID );
                 if ( activeBlock.getId().equals( String.valueOf( textureLastID ) )) {
-                    System.out.println("equals");
-                    if ( textureLastID == 5 )
+                    if ( textureLastID == 5 ) {
                         textureLastID = 0;
-                    else
+                    }
+                    else {
                         textureLastID++;
+                    }
                 }
-                System.out.println("texture:"+textureLastID+ " Id:"+activeBlock.getId());
+
+                log.info( "New Texture for the block {} is {}", activeBlock.getId(), textureLastID );
 
                 if ( textureLastID == 0 ) {
                     activeBlock.setVisible( true );
@@ -127,7 +145,7 @@ public class ConstructMap extends Application {
                 elementsOfMap.add( thisBlock.getId() );
             }
         }
-        parser.saveNewMapFile( elementsOfMap );
+        mapParser.saveNewMap( elementsOfMap );
 
         try {
             FXMLLoader loader = new FXMLLoader();
@@ -158,24 +176,6 @@ public class ConstructMap extends Application {
         activeBlock = blocks.get( activeBlockID );
         activeBlock.setStrokeWidth( strokeWidthIfBlockIsActive );
         System.out.println(activeBlockID);
-    }
-
-    private void initializeMapUsingMapFile() {
-        for (Rectangle block : blocks) {
-            block.setFill( Color.BLACK );
-            block.setStroke( Color.WHITE );
-            block.setId( "2" );
-        }
-        activeBlockID = 0;
-        Rectangle activeBlock = blocks.get( activeBlockID );
-        activeBlock.setStrokeWidth( 2 );
-
-        System.out.println(activeBlockID);
-    }
-
-    @FXML
-    void initialize() {
-        initializeMapUsingMapFile();
     }
 
     public static void main(String[] args) {

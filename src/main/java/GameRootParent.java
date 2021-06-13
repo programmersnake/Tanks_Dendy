@@ -1,5 +1,4 @@
-import com.kostin.dendy.map_parser.Parser;
-import javafx.animation.AnimationTimer;
+import com.kostin.dendy.map_parser.MapParser;
 import javafx.application.Application;
 import javafx.concurrent.Service;
 import javafx.concurrent.Task;
@@ -23,11 +22,10 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Stream;
 
 public class GameRootParent extends Application {
 
-    private Parser mapParser = new Parser();
+    private MapParser mapParser = new MapParser();
 
     private int mapLvl = 0;
 
