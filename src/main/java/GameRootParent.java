@@ -19,6 +19,7 @@ import javafx.scene.shape.Shape;
 import javafx.stage.Stage;
 
 import java.io.*;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -350,7 +351,7 @@ int numberOfBullet = 0;
     private void initializeMapUsingMapFile() {
         System.out.println("Init2");
         try {
-            String url = ( this.getClass().getClassLoader().getResource( "needToOpenMap.number" ) ).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
+            String url = Paths.get( "src/main/resources/needToOpenMap.number" ).toAbsolutePath().toString();
             File mapFile = new File( url );
             BufferedReader reader = new BufferedReader( new FileReader( mapFile ) );
             mapLvl = Integer.valueOf( reader.readLine() );

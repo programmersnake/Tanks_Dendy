@@ -49,9 +49,7 @@ public class Main extends Application {
     public Main() {
         selectedMode = 1;
         isOpenGamePane = false;
-//        pathToMaps =  ( this.getClass().getClassLoader().getResource( "maps/" ) ).getFile().replaceFirst( "/C", "C" ).replaceAll( "%20", " " );
         pathToMaps = Paths.get( "src/main/resources/maps/" ).toAbsolutePath().toString();
-
     }
 
     @FXML
@@ -79,11 +77,9 @@ public class Main extends Application {
                 newStage.close();
 //                System.exit( 0 );
             } );
-
             newStage.show();
-        }
-        catch (Exception exception) {
-            log.info( exception.toString() );
+        } catch (Exception exception) {
+            log.error( exception.toString() );
         }
     }
 
@@ -91,15 +87,15 @@ public class Main extends Application {
     void player1MouseClicked(MouseEvent event) {
         allAvailableLevels = new File( pathToMaps ).listFiles().length;
         selectTheMap.setVisible( true );
-        labelNeedLVL.setOnKeyPressed( keyEvent -> {
-            KeyCode code = keyEvent.getCode();
-
-        } );
-        System.out.println("All " + allAvailableLevels);
+//        labelNeedLVL.setOnKeyPressed( keyEvent -> {
+//            KeyCode code = keyEvent.getCode();
+//        } );
+        log.info("All available maps: " + allAvailableLevels);
     }
 
     @FXML
-    void player2MouseClicked(MouseEvent event) {}
+    void player2MouseClicked(MouseEvent event) {
+    }
 
     @FXML
     public void selectModeVoid(int selectedMode, boolean firstPlayer, boolean secondPlayer, boolean thirdPlayer) {
@@ -128,23 +124,21 @@ public class Main extends Application {
     public void keyPressed(KeyEvent keyEvent) {
         KeyCode code = keyEvent.getCode();
         if ( code.equals( KeyCode.UP ) ) {
-            if(selectedMode==1)
+            if ( selectedMode == 1 )
                 selectModeVoid( 3, false, false, true );
-            else if(selectedMode==2)
+            else if ( selectedMode == 2 )
                 selectModeVoid( 1, true, false, false );
-            else if(selectedMode==3)
+            else if ( selectedMode == 3 )
                 selectModeVoid( 2, false, true, false );
-        }
-        else if ( code.equals( KeyCode.DOWN ) ) {
-            if(selectedMode==1)
+        } else if ( code.equals( KeyCode.DOWN ) ) {
+            if ( selectedMode == 1 )
                 selectModeVoid( 2, false, true, false );
-            else if(selectedMode==2)
+            else if ( selectedMode == 2 )
                 selectModeVoid( 3, false, false, true );
-            else if(selectedMode==3)
+            else if ( selectedMode == 3 )
                 selectModeVoid( 1, true, false, false );
-        }
-        else if ( code.equals( KeyCode.ENTER ) ) {
-            if( isOpenGamePane ) {
+        } else if ( code.equals( KeyCode.ENTER ) ) {
+            if ( isOpenGamePane ) {
                 try {
                     File pathToMaps = Paths.get( "src/main/resources/needToOpenMap.number" ).toAbsolutePath().toFile();
                     BufferedWriter writer = new BufferedWriter( new FileWriter( pathToMaps ) );
@@ -153,26 +147,22 @@ public class Main extends Application {
                     isOpenGamePane = false;
                     openGameWindow( "GameRootParent.fxml" );
                 } catch (Exception exception) {
-                    System.out.println(exception);
+                    System.out.println( exception );
                 }
-            }
-            else if ( selectedMode == 1 ) {
+            } else if ( selectedMode == 1 ) {
                 allAvailableLevels = new File( pathToMaps ).listFiles().length;
                 selectTheMap.setVisible( true );
                 isOpenGamePane = true;
                 System.out.println( isOpenGamePane );
-            }
-            else if ( selectedMode == 3 ) {
+            } else if ( selectedMode == 3 ) {
                 openGameWindow( "ConstructMap.fxml" );
             }
-        }
-        else if ( code.equals( KeyCode.LEFT ) ) {
-            if ( changedLevelNumber >0) {
+        } else if ( code.equals( KeyCode.LEFT ) ) {
+            if ( changedLevelNumber > 0 ) {
                 changedLevelNumber--;
                 labelNeedLVL.setText( String.valueOf( changedLevelNumber ) );
             }
-        }
-        else if ( code.equals( KeyCode.RIGHT ) ) {
+        } else if ( code.equals( KeyCode.RIGHT ) ) {
             if ( changedLevelNumber < allAvailableLevels ) {
                 changedLevelNumber++;
                 labelNeedLVL.setText( String.valueOf( changedLevelNumber ) );
@@ -189,7 +179,7 @@ public class Main extends Application {
         FXMLLoader loader = new FXMLLoader();
         Parent root = FXMLLoader.load( loader.getClassLoader().getResource( "Main.fxml" ) );
         stage.setTitle( "Tanks" );
-        scene = new Scene(root);
+        scene = new Scene( root );
         stage.setScene( scene );
 
         stage.setResizable( false );

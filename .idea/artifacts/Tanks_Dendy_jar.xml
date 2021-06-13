@@ -5,7 +5,6 @@
       <element id="archive" name="Tanks Dendy.jar">
         <element id="module-output" name="Tanks Dendy" />
       </element>
-      <element id="library" level="project" name="lib" />
     </root>
   </artifact>
 </component>
