@@ -25,7 +25,7 @@ public class ConstructMap extends Application {
 
     private MapParser mapParser = new MapParser();
     private int activeBlockID;
-    private int textureLastID=2;
+    private int lastTextureId = 2;
 
     @FXML
     public AnchorPane gamePane;
@@ -80,46 +80,18 @@ public class ConstructMap extends Application {
             }
             case SPACE: {
                 Rectangle activeBlock = blocks.get( activeBlockID );
-                if ( activeBlock.getId().equals( String.valueOf( textureLastID ) )) {
-                    if ( textureLastID == 5 ) {
-                        textureLastID = 0;
+                if ( activeBlock.getId().equals( String.valueOf( lastTextureId ) )) {
+                    if ( lastTextureId == TEXTURES.values().length-1 ) {
+                        lastTextureId = 0;
                     }
                     else {
-                        textureLastID++;
+                        lastTextureId++;
                     }
                 }
 
-                log.info( "New Texture for the block {} is {}", activeBlock.getId(), textureLastID );
+                setTextureToTheBlock( activeBlock );
 
-                if ( textureLastID == 0 ) {
-                    activeBlock.setVisible( true );
-                    activeBlock.setId( "0" );
-                    activeBlock.setFill( new ImagePattern( new Image( "imgs/mapTextures/grass.png" ) ) );
-                }
-                else if ( textureLastID == 1 ) {
-                    activeBlock.setVisible( true );
-                    activeBlock.setId( "1" );
-                    activeBlock.setFill( new ImagePattern( new Image( "imgs/mapTextures/road.png" ) ) );
-                }
-                else if ( textureLastID == 2 ) {
-                    activeBlock.setVisible( false );
-                    activeBlock.setId( "2" );
-                }
-                else if ( textureLastID == 3 ) {
-                    activeBlock.setVisible( true );
-                    activeBlock.setId( "3" );
-                    activeBlock.setFill( new ImagePattern( new Image( "imgs/mapTextures/metal.png" ) ) );
-                }
-                else if ( textureLastID == 4 ) {
-                    activeBlock.setVisible( true );
-                    activeBlock.setId( "4" );
-                    activeBlock.setFill( new ImagePattern( new Image( "imgs/mapTextures/blocks.png" ) ) );
-                }
-                else if ( textureLastID == 5 ) {
-                    activeBlock.setVisible( true );
-                    activeBlock.setId( "5" );
-                    activeBlock.setFill( new ImagePattern( new Image( "imgs/mapTextures/water.png" ) ) );
-                }
+                log.info( "New texture for the Block {} is {}", activeBlockID, lastTextureId );
 
                 break;
             }
@@ -127,27 +99,80 @@ public class ConstructMap extends Application {
         }
     }
 
-    @FXML
-    void saveMap(ActionEvent event) {
-        ArrayList<String> elementsOfMap = new ArrayList<>();
-        for (int i = 0; i<blocks.size(); i++) {
-            Rectangle thisBlock = blocks.get( i );
-            if ( (i==0) || (i==7) || (i==14) ) {
-                elementsOfMap.add( "7" );
+    private void setTextureToTheBlock(Rectangle activeBlock) {
+        switch (lastTextureId) {
+            case 0: {
+                activeBlock.setVisible( true );
+                activeBlock.setId( String.valueOf( TEXTURES.GRASS.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURES.GRASS.getImage() ) );
+                break;
             }
-            else if ( (i==214) ) {
-                elementsOfMap.add( "8" );
+            case 1: {
+                activeBlock.setVisible( true );
+                activeBlock.setId( String.valueOf( TEXTURES.ROAD.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURES.ROAD.getImage() ) );
+                break;
             }
-            else if ( (i==217) ) {
-                elementsOfMap.add( "6" );
+            case 2: {
+                activeBlock.setVisible( false );
+                activeBlock.setId( String.valueOf( TEXTURES.EMPTY.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURES.EMPTY.getImage() ) );
+                break;
             }
-            else {
-                elementsOfMap.add( thisBlock.getId() );
+            case 3: {
+                activeBlock.setVisible( true );
+                activeBlock.setId( String.valueOf( TEXTURES.METAL.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURES.METAL.getImage() ) );
+                break;
+            }
+            case 4: {
+                activeBlock.setVisible( true );
+                activeBlock.setId( String.valueOf( TEXTURES.BLOCKS.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURES.BLOCKS.getImage() ) );
+                break;
+            }
+            case 5: {
+                activeBlock.setVisible( true );
+                activeBlock.setId( String.valueOf( TEXTURES.WATER.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURES.WATER.getImage() ) );
+                break;
             }
         }
-        mapParser.saveNewMap( elementsOfMap );
+    }
+
+    private void setNewActiveBlock(double strokeWidthIfBlockIsActive, double activeBlockIDSet, Rectangle activeBlock) {
+        activeBlock.setStrokeWidth( 0 );
+
+        activeBlockID += activeBlockIDSet;
+        activeBlock = blocks.get( activeBlockID );
+        activeBlock.setStrokeWidth( strokeWidthIfBlockIsActive );
+        System.out.println(activeBlockID);
+    }
+
+    @FXML
+    void saveMap(ActionEvent event) {
+        ArrayList<String> mapToSave = new ArrayList<>();
+        for (int i = 0; i<blocks.size(); i++) {
+            Rectangle currentBlock = blocks.get( i );
+            if ( (i==0) || (i==7) || (i==14) ) {
+                mapToSave.add( "7" );
+            }
+            else if ( (i==214) ) {
+                mapToSave.add( "8" );
+            }
+            else if ( (i==217) ) {
+                mapToSave.add( "6" );
+            }
+            else {
+                mapToSave.add( currentBlock.getId() );
+            }
+        }
+        mapParser.saveNewMap( mapToSave );
 
         try {
+            Stage currentStage = (Stage) gamePane.getScene().getWindow();
+            currentStage.close();
+
             FXMLLoader loader = new FXMLLoader();
             Parent root = FXMLLoader.load( loader.getClassLoader().getResource( "Main.fxml" ) );
             Stage stage = new Stage();
@@ -167,15 +192,6 @@ public class ConstructMap extends Application {
 
         }
 
-    }
-
-    private void setNewActiveBlock(double strokeWidthIfBlockIsActive, double activeBlockIDSet, Rectangle activeBlock) {
-        activeBlock.setStrokeWidth( 0 );
-
-        activeBlockID += activeBlockIDSet;
-        activeBlock = blocks.get( activeBlockID );
-        activeBlock.setStrokeWidth( strokeWidthIfBlockIsActive );
-        System.out.println(activeBlockID);
     }
 
     public static void main(String[] args) {
