@@ -34,7 +34,7 @@ public class MapParser {
 
     @SneakyThrows
     public void saveNewMap(List<String> mapToSave) {
-        int mapLVL = new File( pathToMaps ).listFiles().length + 1;
+        int mapLVL = new File( pathToMaps ).listFiles().length;
         File mapFile = new File( Paths.get( "src/main/resources/maps/" + "LVL" + mapLVL + ".map" ).toAbsolutePath().toString() );
         BufferedWriter writer = new BufferedWriter( new FileWriter( mapFile ) );
 

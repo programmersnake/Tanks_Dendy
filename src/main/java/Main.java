@@ -25,7 +25,7 @@ public class Main extends Application {
     private int allAvailableLevels;
     private int changedLevelNumber;
     private String pathToMaps;
-    private boolean isOpenGamePane;
+    private boolean isOpenSelectLevelPane;
 
     public ImageView select1Player1;
     public ImageView select2Player2;
@@ -48,7 +48,7 @@ public class Main extends Application {
 
     public Main() {
         selectedMode = 1;
-        isOpenGamePane = false;
+        isOpenSelectLevelPane = false;
         pathToMaps = Paths.get( "src/main/resources/maps/" ).toAbsolutePath().toString();
     }
 
@@ -85,9 +85,10 @@ public class Main extends Application {
 
     @FXML
     void player1MouseClicked(MouseEvent event) {
-        allAvailableLevels = new File( pathToMaps ).listFiles().length;
+        isOpenSelectLevelPane = true;
+        allAvailableLevels = new File( pathToMaps ).listFiles().length-1;
         selectTheMap.setVisible( true );
-        log.info("All available maps: " + allAvailableLevels);
+        log.info( "All available maps: " + allAvailableLevels );
     }
 
     @FXML
@@ -134,26 +135,6 @@ public class Main extends Application {
                 selectModeVoid( 3, false, false, true );
             else if ( selectedMode == 3 )
                 selectModeVoid( 1, true, false, false );
-        } else if ( code.equals( KeyCode.ENTER ) ) {
-            if ( isOpenGamePane ) {
-                try {
-                    File pathToMaps = Paths.get( "src/main/resources/needToOpenMap.number" ).toAbsolutePath().toFile();
-                    BufferedWriter writer = new BufferedWriter( new FileWriter( pathToMaps ) );
-                    writer.write( String.valueOf( changedLevelNumber ) );
-                    writer.close();
-                    isOpenGamePane = false;
-                    openGameWindow( "GameRootParent.fxml" );
-                } catch (Exception exception) {
-                    System.out.println( exception );
-                }
-            } else if ( selectedMode == 1 ) {
-                allAvailableLevels = new File( pathToMaps ).listFiles().length;
-                selectTheMap.setVisible( true );
-                isOpenGamePane = true;
-                System.out.println( isOpenGamePane );
-            } else if ( selectedMode == 3 ) {
-                openGameWindow( "ConstructMap.fxml" );
-            }
         } else if ( code.equals( KeyCode.LEFT ) ) {
             if ( changedLevelNumber > 0 ) {
                 changedLevelNumber--;
@@ -163,6 +144,23 @@ public class Main extends Application {
             if ( changedLevelNumber < allAvailableLevels ) {
                 changedLevelNumber++;
                 labelNeedLVL.setText( String.valueOf( changedLevelNumber ) );
+            }
+        } else if ( code.equals( KeyCode.ENTER ) ) {
+            if ( isOpenSelectLevelPane ) {
+                try {
+                    File pathToMaps = Paths.get( "src/main/resources/needToOpenMap.number" ).toAbsolutePath().toFile();
+                    BufferedWriter writer = new BufferedWriter( new FileWriter( pathToMaps ) );
+                    writer.write( String.valueOf( changedLevelNumber ) );
+                    writer.close();
+                    isOpenSelectLevelPane = false;
+                    openGameWindow( "GameRootParent.fxml" );
+                } catch (Exception exception) {
+                    log.error( exception.toString() );
+                }
+            } else if ( selectedMode == 1 ) {
+                player1MouseClicked( null );
+            } else if ( selectedMode == 3 ) {
+                openGameWindow( "ConstructMap.fxml" );
             }
         }
     }

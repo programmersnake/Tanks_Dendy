@@ -5,7 +5,6 @@ import javafx.fxml.FXML;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.image.Image;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.AnchorPane;
@@ -17,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 @Slf4j
@@ -42,7 +42,7 @@ public class ConstructMap extends Application {
         for (Rectangle block : blocks) {
             block.setFill( Color.BLACK );
             block.setStroke( Color.WHITE );
-            block.setId( "2" );
+            block.setId( String.valueOf( TEXTURE.EMPTY.getId() ) );
         }
         activeBlockID = 0;
         Rectangle activeBlock = blocks.get( activeBlockID );
@@ -80,11 +80,10 @@ public class ConstructMap extends Application {
             }
             case SPACE: {
                 Rectangle activeBlock = blocks.get( activeBlockID );
-                if ( activeBlock.getId().equals( String.valueOf( lastTextureId ) )) {
-                    if ( lastTextureId == TEXTURES.values().length-1 ) {
+                if ( activeBlock.getId().equals( String.valueOf( lastTextureId ) ) ) {
+                    if ( lastTextureId == TEXTURE.numberOfTexturesForUser - 1 ) {
                         lastTextureId = 0;
-                    }
-                    else {
+                    } else {
                         lastTextureId++;
                     }
                 }
@@ -103,38 +102,38 @@ public class ConstructMap extends Application {
         switch (lastTextureId) {
             case 0: {
                 activeBlock.setVisible( true );
-                activeBlock.setId( String.valueOf( TEXTURES.GRASS.getId() ) );
-                activeBlock.setFill( new ImagePattern( TEXTURES.GRASS.getImage() ) );
+                activeBlock.setId( String.valueOf( TEXTURE.GRASS.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURE.GRASS.getImage() ) );
                 break;
             }
             case 1: {
                 activeBlock.setVisible( true );
-                activeBlock.setId( String.valueOf( TEXTURES.ROAD.getId() ) );
-                activeBlock.setFill( new ImagePattern( TEXTURES.ROAD.getImage() ) );
+                activeBlock.setId( String.valueOf( TEXTURE.ROAD.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURE.ROAD.getImage() ) );
                 break;
             }
             case 2: {
                 activeBlock.setVisible( false );
-                activeBlock.setId( String.valueOf( TEXTURES.EMPTY.getId() ) );
-                activeBlock.setFill( new ImagePattern( TEXTURES.EMPTY.getImage() ) );
+                activeBlock.setId( String.valueOf( TEXTURE.EMPTY.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURE.EMPTY.getImage() ) );
                 break;
             }
             case 3: {
                 activeBlock.setVisible( true );
-                activeBlock.setId( String.valueOf( TEXTURES.METAL.getId() ) );
-                activeBlock.setFill( new ImagePattern( TEXTURES.METAL.getImage() ) );
+                activeBlock.setId( String.valueOf( TEXTURE.METAL.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURE.METAL.getImage() ) );
                 break;
             }
             case 4: {
                 activeBlock.setVisible( true );
-                activeBlock.setId( String.valueOf( TEXTURES.BLOCKS.getId() ) );
-                activeBlock.setFill( new ImagePattern( TEXTURES.BLOCKS.getImage() ) );
+                activeBlock.setId( String.valueOf( TEXTURE.BLOCKS.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURE.BLOCKS.getImage() ) );
                 break;
             }
             case 5: {
                 activeBlock.setVisible( true );
-                activeBlock.setId( String.valueOf( TEXTURES.WATER.getId() ) );
-                activeBlock.setFill( new ImagePattern( TEXTURES.WATER.getImage() ) );
+                activeBlock.setId( String.valueOf( TEXTURE.WATER.getId() ) );
+                activeBlock.setFill( new ImagePattern( TEXTURE.WATER.getImage() ) );
                 break;
             }
         }
@@ -146,24 +145,20 @@ public class ConstructMap extends Application {
         activeBlockID += activeBlockIDSet;
         activeBlock = blocks.get( activeBlockID );
         activeBlock.setStrokeWidth( strokeWidthIfBlockIsActive );
-        System.out.println(activeBlockID);
     }
 
     @FXML
     void saveMap(ActionEvent event) {
-        ArrayList<String> mapToSave = new ArrayList<>();
-        for (int i = 0; i<blocks.size(); i++) {
+        List<String> mapToSave = new ArrayList<>();
+        for (int i = 0; i < blocks.size(); i++) {
             Rectangle currentBlock = blocks.get( i );
-            if ( (i==0) || (i==7) || (i==14) ) {
+            if ( (i == 0) || (i == 7) || (i == 14) ) {
                 mapToSave.add( "7" );
-            }
-            else if ( (i==214) ) {
+            } else if ( (i == 214) ) {
                 mapToSave.add( "8" );
-            }
-            else if ( (i==217) ) {
+            } else if ( (i == 217) ) {
                 mapToSave.add( "6" );
-            }
-            else {
+            } else {
                 mapToSave.add( currentBlock.getId() );
             }
         }
@@ -183,13 +178,12 @@ public class ConstructMap extends Application {
             stage.setResizable( false );
             stage.setOnCloseRequest( windowEvent -> {
                 stage.close();
-                System.exit( 0 );
+//                System.exit( 0 );
             } );
 
             stage.show();
-        }
-        catch (Exception ex) {
-
+        } catch (Exception exception) {
+            log.error( exception.toString() );
         }
 
     }
@@ -203,7 +197,7 @@ public class ConstructMap extends Application {
         FXMLLoader loader = new FXMLLoader();
         Parent root = FXMLLoader.load( Objects.requireNonNull( loader.getClassLoader().getResource( "ConstructMap.fxml" ) ) );
         stage.setTitle( "Tanks" );
-        Scene scene = new Scene(root);
+        Scene scene = new Scene( root );
 
         stage.setScene( scene );
 
