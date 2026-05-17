@@ -23,6 +23,7 @@ mvnw.cmd
 
 ### IntelliJ IDEA ###
 .idea
+/.idea/
 *.iws
 *.iml
 *.ipr
@@ -40,4 +41,6 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### custom
 /.project_cartographer/
