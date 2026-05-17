@@ -8,7 +8,7 @@
 <?import javafx.scene.text.Font?>
 <?import java.util.ArrayList ?>
 
-<AnchorPane fx:id="mainPane" onKeyPressed="#keyPressed" prefHeight="500.0" prefWidth="700.0" style="-fx-background-color: BLACK;" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="Main">
+<AnchorPane fx:id="mainPane" onKeyPressed="#keyPressed" prefHeight="500.0" prefWidth="700.0" style="-fx-background-color: BLACK;" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.dkostin.dendy.controller.MainMenuController">
    <children>
       <ImageView fitHeight="523.0" fitWidth="700.0" layoutX="52.0" layoutY="31.0" pickOnBounds="true" preserveRatio="true">
          <image>

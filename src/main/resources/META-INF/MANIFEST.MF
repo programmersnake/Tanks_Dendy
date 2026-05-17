@@ -1,5 +1,5 @@
 Manifest-Version: 1.0
-Main-Class: Main
+Main-Class: com.dkostin.dendy.TanksApplication
 Class-Path: src.zip javafx-swt.jar javafx.web.jar javafx.base.jar javafx
  .fxml.jar javafx.media.jar javafx.swing.jar javafx.controls.jar javafx.
  graphics.jar
