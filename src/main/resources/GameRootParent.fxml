@@ -1,18 +1,167 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.AnchorPane?>
-<?import javafx.scene.shape.Rectangle?>
-<?import java.util.ArrayList?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.VBox?>
 
-<AnchorPane fx:id="gamePane" focusTraversable="true" onKeyPressed="#keyPressed" prefHeight="600.0" prefWidth="800.0" style="-fx-background-color: #000000;" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.dkostin.dendy.controller.GameController">
-   <children>
-      <AnchorPane focusTraversable="true" prefHeight="600.0" prefWidth="600.0" style="-fx-background-color: #000000;">
-         <children>
-            <Rectangle fx:id="tankFirstPlayer" arcHeight="5.0" arcWidth="5.0" fill="#1f93ff96" height="38.0" layoutX="160.0" layoutY="560.0" stroke="#b20c0c00" strokeType="OUTSIDE" width="38.0" />
-            <Rectangle fx:id="tankSecondPlayer" arcHeight="5.0" arcWidth="5.0" fill="#1f93ff96" height="40.0" layoutX="400.0" layoutY="560.0" stroke="#b20c0c00" strokeType="OUTSIDE" width="40.0" />
-         </children>
-      </AnchorPane>
-      <AnchorPane layoutX="600.0" prefHeight="600.0" prefWidth="200.0" style="-fx-background-color: GRAY;" />
+<AnchorPane fx:id="gamePane"
+            focusTraversable="true"
+            maxHeight="600.0"
+            maxWidth="820.0"
+            minHeight="600.0"
+            minWidth="820.0"
+            onKeyPressed="#keyPressed"
+            onKeyReleased="#keyReleased"
+            prefHeight="600.0"
+            prefWidth="820.0"
+            style="-fx-background-color: #000000;"
+            xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.dkostin.dendy.controller.GameController">
+    <children>
+        <!-- Strictly locked 600x600 Playfield Viewport (never inflated by 19x19 760px worldContainer!) -->
+        <AnchorPane fx:id="playfieldPane"
+                    maxHeight="600.0"
+                    maxWidth="600.0"
+                    minHeight="600.0"
+                    minWidth="600.0"
+                    prefHeight="600.0"
+                    prefWidth="600.0"
+                    style="-fx-background-color: #000000; -fx-border-color: #4a4a4a; -fx-border-width: 2;">
+            <children>
+                <!-- Unmanaged world container scaled smoothly for 13x13, 15x15, and 19x19 maps -->
+                <Pane fx:id="worldContainer" managed="false">
+                    <children>
+                        <Pane fx:id="groundLayer" />
+                        <Pane fx:id="entityLayer" />
+                        <Pane fx:id="vfxLayer" mouseTransparent="true" />
+                        <Pane fx:id="canopyLayer" mouseTransparent="true" />
+                    </children>
+                </Pane>
 
-      </children>
+                <!-- Unscaled 600x600 State & Stage Tally Overlay -->
+                <VBox fx:id="overlayPane"
+                      alignment="CENTER"
+                      prefHeight="600.0"
+                      prefWidth="600.0"
+                      spacing="14.0"
+                      style="-fx-background-color: rgba(8, 8, 12, 0.84);"
+                      visible="false">
+                    <children>
+                        <Label fx:id="overlayTitleLabel"
+                               style="-fx-text-fill: #ffcc00; -fx-font-family: 'Monospaced'; -fx-font-size: 38px; -fx-font-weight: bold;"
+                               text="PAUSED" />
+                        <Label fx:id="overlayTallyLabel"
+                               managed="false"
+                               style="-fx-background-color: #161a22; -fx-border-color: #4a5568; -fx-border-radius: 6; -fx-background-radius: 6; -fx-padding: 14 20; -fx-text-fill: #f8f9fa; -fx-font-family: 'Monospaced'; -fx-font-size: 13px;"
+                               text=""
+                               visible="false" />
+                        <Label fx:id="overlaySubtitleLabel"
+                               style="-fx-text-fill: #ffd166; -fx-font-family: 'Monospaced'; -fx-font-size: 14px; -fx-font-weight: bold;"
+                               text="Press P to resume" />
+                    </children>
+                </VBox>
+            </children>
+        </AnchorPane>
+
+        <!-- 220x600 Battle City HUD Sidebar -->
+        <VBox layoutX="600.0"
+              prefHeight="600.0"
+              prefWidth="220.0"
+              spacing="8.0"
+              style="-fx-background-color: #2b2b2b; -fx-padding: 14; -fx-border-color: #4a4a4a; -fx-border-width: 0 0 0 2;">
+            <children>
+                <VBox spacing="2.0">
+                    <children>
+                        <Label fx:id="stageLabel"
+                               style="-fx-text-fill: #ffcc00; -fx-font-family: 'Monospaced'; -fx-font-size: 18px; -fx-font-weight: bold;"
+                               text="STAGE 00" />
+                        <Label fx:id="highScoreLabel"
+                               style="-fx-text-fill: #ff7b54; -fx-font-family: 'Monospaced'; -fx-font-size: 12px; -fx-font-weight: bold;"
+                               text="HI-SCORE: 0000" />
+                    </children>
+                </VBox>
+
+                <VBox spacing="4.0" style="-fx-background-color: #1c1c1c; -fx-padding: 8; -fx-background-radius: 4;">
+                    <children>
+                        <Label fx:id="enemiesLabel"
+                               style="-fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-size: 14px; -fx-font-weight: bold;"
+                               text="ENEMIES: 12" />
+                        <Label fx:id="activeBoostLabel"
+                               style="-fx-text-fill: #64dfdf; -fx-font-family: 'Monospaced'; -fx-font-size: 11px; -fx-font-weight: bold;"
+                               text="3 kills or ★ = Upgrade!"
+                               wrapText="true" />
+                    </children>
+                </VBox>
+
+                <!-- Mega-Boss Health Bar (visible on Boss Stages) -->
+                <VBox fx:id="bossHudBox" managed="false" spacing="3.0" style="-fx-background-color: #2b1116; -fx-padding: 8; -fx-background-radius: 4; -fx-border-color: #e63946; -fx-border-radius: 4;" visible="false">
+                    <children>
+                        <Label style="-fx-text-fill: #ffb703; -fx-font-family: 'Monospaced'; -fx-font-size: 11px; -fx-font-weight: bold;"
+                               text="⚠ MEGA-TANK BOSS" />
+                        <Label fx:id="bossHpLabel"
+                               style="-fx-text-fill: #ff595e; -fx-font-family: 'Monospaced'; -fx-font-size: 12px; -fx-font-weight: bold;"
+                               text="[██████████] 16/16" />
+                    </children>
+                </VBox>
+
+                <!-- Player 1 (Gold) Card -->
+                <VBox fx:id="p1HudBox" spacing="3.0" style="-fx-background-color: #242014; -fx-padding: 8; -fx-background-radius: 4; -fx-border-color: #b5830a; -fx-border-radius: 4;">
+                    <children>
+                        <Label fx:id="p1HeaderLabel"
+                               style="-fx-text-fill: #ffd166; -fx-font-family: 'Monospaced'; -fx-font-size: 13px; -fx-font-weight: bold;"
+                               text="1P GOLD   ☆☆☆" />
+                        <Label fx:id="livesLabel"
+                               style="-fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-size: 12px;"
+                               text="LIVES: 3   PTS: 0" />
+                    </children>
+                </VBox>
+
+                <!-- Player 2 (Green) Card (visible in 2P Co-op) -->
+                <VBox fx:id="p2HudBox" managed="false" spacing="3.0" style="-fx-background-color: #13261b; -fx-padding: 8; -fx-background-radius: 4; -fx-border-color: #52b788; -fx-border-radius: 4;" visible="false">
+                    <children>
+                        <Label fx:id="p2HeaderLabel"
+                               style="-fx-text-fill: #66ff99; -fx-font-family: 'Monospaced'; -fx-font-size: 13px; -fx-font-weight: bold;"
+                               text="2P GREEN  ☆☆☆" />
+                        <Label fx:id="p2StatsLabel"
+                               style="-fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-size: 12px;"
+                               text="LIVES: 3   PTS: 0" />
+                    </children>
+                </VBox>
+
+                <VBox spacing="5.0">
+                    <children>
+                        <Button focusTraversable="false"
+                                maxWidth="Infinity"
+                                onAction="#onPauseClicked"
+                                style="-fx-background-color: #444444; -fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-size: 11px; -fx-font-weight: bold;"
+                                text="Pause / Resume (P)" />
+                        <Button fx:id="muteAudioBtn"
+                                focusTraversable="false"
+                                maxWidth="Infinity"
+                                onAction="#onMuteClicked"
+                                style="-fx-background-color: #3d5a80; -fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-size: 11px; -fx-font-weight: bold;"
+                                text="SFX: ON (M)" />
+                        <Button focusTraversable="false"
+                                maxWidth="Infinity"
+                                onAction="#onRestartClicked"
+                                style="-fx-background-color: #444444; -fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-size: 11px; -fx-font-weight: bold;"
+                                text="Restart Stage (R)" />
+                        <Button focusTraversable="false"
+                                maxWidth="Infinity"
+                                onAction="#onMenuClicked"
+                                style="-fx-background-color: #5a2d2d; -fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-size: 11px; -fx-font-weight: bold;"
+                                text="Main Menu (Esc)" />
+                    </children>
+                </VBox>
+
+                <Label fx:id="controlsHintLabel"
+                       style="-fx-text-fill: #bbbbbb; -fx-font-family: 'Monospaced'; -fx-font-size: 10px;"
+                       text="1P: WASD/Arrows + Space&#10;P: Pause | M: Mute | Esc: Menu"
+                       wrapText="true" />
+            </children>
+        </VBox>
+    </children>
 </AnchorPane>

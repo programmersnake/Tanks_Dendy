@@ -7,38 +7,33 @@ import static org.junit.jupiter.api.Assertions.*;
 class DirectionTest {
 
     @Test
-    void upHasCorrectVelocity() {
+    void velocityVectorsAreCorrect() {
         assertEquals(0, Direction.UP.getDx());
         assertEquals(-1, Direction.UP.getDy());
-    }
 
-    @Test
-    void downHasCorrectVelocity() {
         assertEquals(0, Direction.DOWN.getDx());
         assertEquals(1, Direction.DOWN.getDy());
-    }
 
-    @Test
-    void leftHasCorrectVelocity() {
         assertEquals(-1, Direction.LEFT.getDx());
         assertEquals(0, Direction.LEFT.getDy());
-    }
 
-    @Test
-    void rightHasCorrectVelocity() {
         assertEquals(1, Direction.RIGHT.getDx());
         assertEquals(0, Direction.RIGHT.getDy());
     }
 
     @Test
-    void allFourDirectionsExist() {
-        assertEquals(4, Direction.values().length);
+    void oppositeReturnsReverseDirection() {
+        assertEquals(Direction.DOWN, Direction.UP.opposite());
+        assertEquals(Direction.UP, Direction.DOWN.opposite());
+        assertEquals(Direction.RIGHT, Direction.LEFT.opposite());
+        assertEquals(Direction.LEFT, Direction.RIGHT.opposite());
     }
 
     @Test
-    void imageSuffixMatchesName() {
-        for (Direction d : Direction.values()) {
-            assertEquals(d.name(), d.imageSuffix());
-        }
+    void perpendicularChecksWork() {
+        assertTrue(Direction.UP.isPerpendicularTo(Direction.LEFT));
+        assertTrue(Direction.UP.isPerpendicularTo(Direction.RIGHT));
+        assertFalse(Direction.UP.isPerpendicularTo(Direction.DOWN));
+        assertFalse(Direction.UP.isPerpendicularTo(Direction.UP));
     }
 }

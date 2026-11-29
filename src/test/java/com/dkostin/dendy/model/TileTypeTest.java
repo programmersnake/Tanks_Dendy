@@ -27,34 +27,32 @@ class TileTypeTest {
     }
 
     @Test
-    void fromStringIdWorks() {
-        assertEquals(TileType.METAL, TileType.fromStringId("3"));
+    void fromStringIdHandlesTrimmingAndRejectsInvalidInput() {
+        assertEquals(TileType.METAL, TileType.fromStringId(" 3 "));
+        assertThrows(IllegalArgumentException.class, () -> TileType.fromStringId(""));
+        assertThrows(IllegalArgumentException.class, () -> TileType.fromStringId(null));
+        assertThrows(IllegalArgumentException.class, () -> TileType.fromStringId("abc"));
     }
 
     @Test
-    void grassIsPassable() {
+    void tileFlagsMatchGameplayRules() {
         assertTrue(TileType.GRASS.isPassable());
+        assertTrue(TileType.GRASS.isRenderOnTop());
         assertFalse(TileType.GRASS.isDestructible());
-    }
 
-    @Test
-    void metalIsNotPassableNotDestructible() {
         assertFalse(TileType.METAL.isPassable());
         assertFalse(TileType.METAL.isDestructible());
         assertFalse(TileType.METAL.isBulletPassable());
-    }
 
-    @Test
-    void blocksAreDestructible() {
         assertFalse(TileType.BLOCKS.isPassable());
         assertTrue(TileType.BLOCKS.isDestructible());
         assertFalse(TileType.BLOCKS.isBulletPassable());
-    }
 
-    @Test
-    void waterIsNotPassableButBulletPassable() {
         assertFalse(TileType.WATER.isPassable());
         assertTrue(TileType.WATER.isBulletPassable());
+
+        assertFalse(TileType.BIRD.isPassable());
+        assertTrue(TileType.BIRD.isDestructible());
     }
 
     @ParameterizedTest
@@ -64,7 +62,12 @@ class TileTypeTest {
     }
 
     @Test
-    void editorTileCountIsCorrect() {
+    void palettesContainExpectedTiles() {
         assertEquals(6, TileType.EDITOR_TILE_COUNT);
+        assertEquals(12, TileType.EDITOR_PALETTE.size());
+        assertEquals(TileType.TANK_PLAYER2_UP, TileType.fromId(9));
+        assertTrue(TileType.ICE.isPassable());
+        assertTrue(TileType.BRIDGE.isPassable());
+        assertTrue(TileType.BRIDGE.isDestructible());
     }
 }

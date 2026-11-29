@@ -4,8 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 /**
- * Movement direction with built-in velocity vectors.
- * dx/dy encode the unit movement per tick in each axis.
+ * Cardinal movement direction with unit velocity vector (dx, dy).
  */
 @Getter
 @AllArgsConstructor
@@ -18,11 +17,24 @@ public enum Direction {
     private final int dx;
     private final int dy;
 
-    /**
-     * Returns the image file suffix for a player tank facing this direction.
-     * Example: Direction.UP → "UP"
-     */
-    public String imageSuffix() {
-        return name();
+    public boolean isVertical() {
+        return dy != 0;
+    }
+
+    public boolean isHorizontal() {
+        return dx != 0;
+    }
+
+    public Direction opposite() {
+        return switch (this) {
+            case UP -> DOWN;
+            case DOWN -> UP;
+            case LEFT -> RIGHT;
+            case RIGHT -> LEFT;
+        };
+    }
+
+    public boolean isPerpendicularTo(Direction other) {
+        return other != null && this.isVertical() != other.isVertical();
     }
 }
