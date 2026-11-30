@@ -1,6 +1,5 @@
 param(
-    [string]$AppVersion = "1.0.0",
-    [string]$PackageType = "msi"
+    [string]$AppVersion = "1.0.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -8,11 +7,17 @@ $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
 
 $CleanVersion = ($AppVersion -replace '^v', '') -replace '-.*$', ''
-if ($CleanVersion -notmatch '^\d+\.\d+\.\d+$') {
+if ($CleanVersion -match '^\d+$') {
+    $CleanVersion = "$CleanVersion.0.0"
+} elseif ($CleanVersion -match '^\d+\.\d+$') {
     $CleanVersion = "$CleanVersion.0"
 }
 
-Write-Host "==> [1/3] Building modular JAR & staging runtime modules (version $CleanVersion)..."
+$AppName = "TanksDendy"
+$OutputName = "TanksDendy-Windows"
+$IconPath = Join-Path $ProjectRoot "packaging\icons\icon.ico"
+
+Write-Host "==> [1/4] Building modular JAR & staging runtime modules (version $CleanVersion)..."
 mvn -B clean package -Pjpackage-prep -DskipTests
 
 $ModsDir = Join-Path $ProjectRoot "target\jpackage-mods"
@@ -30,15 +35,10 @@ Get-ChildItem -Path (Join-Path $ProjectRoot "target") -Filter "Tanks_Dendi-*.jar
 
 $JPackageBin = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME "bin\jpackage.exe" } else { "jpackage" }
 
-$ExtraArgs = @()
-if ($PackageType -in @("msi", "exe")) {
-    $ExtraArgs += @("--win-dir-chooser", "--win-menu", "--win-shortcut")
-}
-
-Write-Host "==> [2/3] Running jpackage (--type $PackageType)..."
+Write-Host "==> [2/4] Running jpackage (--type app-image)..."
 & $JPackageBin `
-    --type $PackageType `
-    --name "Tanks Dendy" `
+    --type "app-image" `
+    --name $AppName `
     --app-version $CleanVersion `
     --vendor "Tanks Dendy" `
     --description "Retro 8-bit Battle City / Tanks 1990 Arcade Game" `
@@ -47,7 +47,29 @@ Write-Host "==> [2/3] Running jpackage (--type $PackageType)..."
     --module "com.dkostin.dendy/com.dkostin.dendy.TanksApplication" `
     --add-modules "ch.qos.logback.classic" `
     --java-options "--enable-native-access=javafx.graphics" `
-    @ExtraArgs
+    --icon $IconPath
 
-Write-Host "==> [3/3] Native Windows installer created in ${DistDir}:"
-Get-ChildItem -Path $DistDir
+Write-Host "==> [3/4] Smoke-checking launcher & creating portable .zip archive..."
+$BuiltDir = Join-Path $DistDir $AppName
+$RenamedDir = Join-Path $DistDir $OutputName
+Rename-Item -Path $BuiltDir -NewName $OutputName
+
+$ExePath = Join-Path $RenamedDir "$AppName.exe"
+if (-not (Test-Path $ExePath)) {
+    throw "Expected native launcher missing: $ExePath"
+}
+
+$ZipPath = Join-Path $DistDir "$OutputName-$CleanVersion.zip"
+if (Get-Command 7z -ErrorAction SilentlyContinue) {
+    Push-Location $DistDir
+    try {
+        & 7z a -tzip "$OutputName-$CleanVersion.zip" $OutputName | Out-Null
+    } finally {
+        Pop-Location
+    }
+} else {
+    Compress-Archive -Path $RenamedDir -DestinationPath $ZipPath -Force
+}
+
+Write-Host "==> [4/4] Portable Windows archive ready: $ZipPath"
+Get-Item $ZipPath
