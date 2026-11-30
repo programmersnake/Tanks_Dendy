@@ -1,44 +1,49 @@
 package com.dkostin.dendy.render;
 
 import com.dkostin.dendy.model.Bullet;
+import com.dkostin.dendy.model.BulletOwner;
 import com.dkostin.dendy.model.GameConfig;
+import com.dkostin.dendy.model.PlayerId;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 
 /**
- * Creates and syncs Bullet model to Circle view nodes.
+ * Creates and syncs {@link Bullet} models to {@link Circle} view nodes,
+ * color-coding P1 (Gold), P2 (Spring Green), and Enemy (White) shells.
  */
 public class BulletRenderer {
 
-    /**
-     * Create a new Circle node for a bullet and add it to the scene.
-     */
     public Circle createBulletView(Bullet model, Pane parent) {
-        Circle circle = new Circle();
-        circle.setRadius(GameConfig.BULLET_RADIUS);
-        circle.setFill(Color.WHITE);
+        Circle circle = new Circle(
+            model.getPower() >= GameConfig.POWER_TO_DESTROY_METAL
+                ? GameConfig.BULLET_RADIUS + 1.0
+                : GameConfig.BULLET_RADIUS
+        );
+        if (model.getOwner() == BulletOwner.PLAYER) {
+            circle.setFill(
+                model.getSourcePlayerId() == PlayerId.PLAYER_2
+                    ? Color.SPRINGGREEN
+                    : Color.GOLD
+            );
+        } else {
+            circle.setFill(Color.WHITE);
+        }
         circle.setCenterX(model.getX());
         circle.setCenterY(model.getY());
-        circle.setVisible(true);
         parent.getChildren().add(circle);
         return circle;
     }
 
-    /**
-     * Sync bullet model position to its Circle view.
-     */
     public void syncToView(Bullet model, Circle view) {
         view.setCenterX(model.getX());
         view.setCenterY(model.getY());
     }
 
-    /**
-     * Mark bullet as hit (visual feedback) and remove from scene.
-     */
     public void removeBullet(Circle view, Pane parent) {
-        view.setFill(Color.YELLOW);
-        view.setVisible(false);
-        parent.getChildren().remove(view);
+        if (view != null) {
+            view.setVisible(false);
+            parent.getChildren().remove(view);
+        }
     }
 }

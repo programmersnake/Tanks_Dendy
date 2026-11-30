@@ -1,146 +1,286 @@
 package com.dkostin.dendy.engine;
 
 import com.dkostin.dendy.model.*;
-import com.dkostin.dendy.render.BulletRenderer;
-import com.dkostin.dendy.render.TankRenderer;
-import javafx.application.Platform;
-import javafx.scene.layout.AnchorPane;
-import javafx.scene.shape.Circle;
-import javafx.scene.shape.Rectangle;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.*;
-import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Manages enemy tank lifecycle: spawning, AI ticking, shooting, and death.
+ * Manages enemy wave composition (Basic -> Fast -> Sniper -> Heavy -> 2x2 Mega-Boss every 5th stage),
+ * bonus-carrier tagging, 1-second spawn portal telegraphs ({@link PendingSpawn}), AI ticking,
+ * and {@code TIME_FREEZE}. Pure engine component — zero JavaFX dependencies.
  */
 @Slf4j
 public class EnemyManager {
 
-    private final List<Tank> activeEnemies = new CopyOnWriteArrayList<>();
-    private final Map<Tank, Rectangle> enemyViews = new HashMap<>();
+    public record PendingSpawn(
+        GridPos pad,
+        EnemyType enemyType,
+        boolean bonusCarrier,
+        long startedAtMs,
+        long materializeAtMs
+    ) {
+        public double progress(long nowMs) {
+            long duration = Math.max(1L, materializeAtMs - startedAtMs);
+            return Math.clamp((nowMs - startedAtMs) / (double) duration, 0.0, 1.0);
+        }
+    }
+
+    private final List<Tank> activeEnemies = new ArrayList<>();
     private final Map<Tank, Long> lastDirectionChangeTimes = new HashMap<>();
-    private final List<int[]> spawnPositions;
+    private final List<GridPos> spawnPositions;
+    private final int totalEnemiesTarget;
+    private final int stageLevel;
+    private final long portalLeadTimeMs;
+
+    private PendingSpawn pendingSpawn;
     private int spawnIndex = 0;
     private int totalSpawned = 0;
-    private long lastSpawnTime = 0;
+    private long lastSpawnTimeMs = -GameConfig.ENEMY_SPAWN_DELAY_MS;
+    private long frozenUntilMs = 0L;
 
     private final EnemyAI enemyAI;
     private final CollisionDetector collisionDetector;
-    private final BulletPhysics bulletPhysics;
-    private final TankRenderer tankRenderer;
-    private final BulletRenderer bulletRenderer;
 
-    // Active enemy bullets: bullet → circle view
-    private final Map<Bullet, Circle> activeBullets = new HashMap<>();
+    public EnemyManager(
+            List<GridPos> spawnPositions,
+            CollisionDetector collisionDetector,
+            EnemyAI enemyAI) {
+        this(spawnPositions, collisionDetector, enemyAI, GameConfig.TOTAL_ENEMIES_PER_LEVEL, 0, 0L);
+    }
 
-    public EnemyManager(List<int[]> spawnPositions, CollisionDetector collisionDetector,
-                        BulletPhysics bulletPhysics, TankRenderer tankRenderer, BulletRenderer bulletRenderer) {
-        this.spawnPositions = spawnPositions;
+    public EnemyManager(
+            List<GridPos> spawnPositions,
+            CollisionDetector collisionDetector,
+            EnemyAI enemyAI,
+            int totalEnemiesTarget) {
+        this(spawnPositions, collisionDetector, enemyAI, totalEnemiesTarget, 0, 0L);
+    }
+
+    public EnemyManager(
+            List<GridPos> spawnPositions,
+            CollisionDetector collisionDetector,
+            EnemyAI enemyAI,
+            int totalEnemiesTarget,
+            int stageLevel,
+            long portalLeadTimeMs) {
+        this.spawnPositions = List.copyOf(spawnPositions);
         this.collisionDetector = collisionDetector;
-        this.bulletPhysics = bulletPhysics;
-        this.tankRenderer = tankRenderer;
-        this.bulletRenderer = bulletRenderer;
-        this.enemyAI = new EnemyAI(collisionDetector);
+        this.enemyAI = enemyAI;
+        this.stageLevel = Math.max(0, stageLevel);
+        this.totalEnemiesTarget = totalEnemiesTarget;
+        this.portalLeadTimeMs = Math.max(0L, portalLeadTimeMs);
+    }
+
+    /** Every 5th campaign stage (Stage 04, 09, 14, ...) is a Mega-Tank Boss Stage! */
+    public static boolean isBossStage(int stageLevel) {
+        return stageLevel > 0 && ((stageLevel + 1) % GameConfig.BOSS_STAGE_INTERVAL == 0);
+    }
+
+    public static int defaultEnemiesForStage(int stageLevel) {
+        return isBossStage(stageLevel) ? 5 : GameConfig.TOTAL_ENEMIES_PER_LEVEL;
+    }
+
+    public Optional<Tank> trySpawn(long nowMs, Collection<Tank> existingTanks) {
+        return trySpawn(nowMs, existingTanks, null);
     }
 
     /**
-     * Attempt to spawn a new enemy if conditions are met.
-     * Must be called on the JavaFX Application Thread.
+     * Advance spawn portal telegraph and materialize a new enemy (or 2x2 Mega-Boss) when clear.
      */
-    public void trySpawn(AnchorPane gamePane) {
-        long now = System.currentTimeMillis();
-        if (activeEnemies.size() >= GameConfig.MAX_ACTIVE_ENEMIES) return;
-        if (totalSpawned >= GameConfig.TOTAL_ENEMIES_PER_LEVEL) return;
-        if (now - lastSpawnTime < GameConfig.ENEMY_SPAWN_DELAY_MS) return;
-        if (spawnPositions.isEmpty()) return;
+    public Optional<Tank> trySpawn(long nowMs, Collection<Tank> existingTanks, GameMap map) {
+        if (spawnPositions.isEmpty()) {
+            return Optional.empty();
+        }
 
-        int[] spawnPos = spawnPositions.get(spawnIndex % spawnPositions.size());
-        spawnIndex++;
+        if (pendingSpawn != null) {
+            if (nowMs < pendingSpawn.materializeAtMs()) {
+                return Optional.empty();
+            }
+            EnemyType pendingType = pendingSpawn.enemyType();
+            double[] xy = resolveSpawnPixel(pendingSpawn.pad(), pendingType, map);
+            if (!collisionDetector.isSpawnAreaClear(xy[0], xy[1], pendingType.getSizePx(), existingTanks)) {
+                return Optional.empty();
+            }
+            Tank materialized = instantiateEnemy(
+                xy[0], xy[1], pendingType, pendingSpawn.bonusCarrier(), nowMs
+            );
+            pendingSpawn = null;
+            return Optional.of(materialized);
+        }
 
-        double x = spawnPos[0] * GameConfig.CELL_SIZE + 1; // +1 to avoid edge overlap
-        double y = spawnPos[1] * GameConfig.CELL_SIZE + 1;
+        if (activeEnemies.size() >= GameConfig.MAX_ACTIVE_ENEMIES) {
+            return Optional.empty();
+        }
+        if (totalSpawned >= totalEnemiesTarget) {
+            return Optional.empty();
+        }
+        if (nowMs - lastSpawnTimeMs < GameConfig.ENEMY_SPAWN_DELAY_MS) {
+            return Optional.empty();
+        }
 
-        Tank enemy = Tank.createEnemy(x, y);
-        Rectangle view = new Rectangle(GameConfig.TANK_SIZE, GameConfig.TANK_SIZE);
-        gamePane.getChildren().add(view);
-        tankRenderer.syncEnemyToView(enemy, view);
-        view.toFront();
+        EnemyType nextType = selectEnemyTypeForWave(stageLevel, totalSpawned);
+        boolean bonus = !nextType.isBoss() && ((totalSpawned + 1) % 3 == 0);
 
-        activeEnemies.add(enemy);
-        enemyViews.put(enemy, view);
-        lastDirectionChangeTimes.put(enemy, now);
-        totalSpawned++;
-        lastSpawnTime = now;
+        for (int attempt = 0; attempt < spawnPositions.size(); attempt++) {
+            GridPos pad = spawnPositions.get(spawnIndex % spawnPositions.size());
+            spawnIndex++;
 
-        log.info("Enemy spawned at ({}, {}). Total spawned: {}", x, y, totalSpawned);
-    }
-
-    /**
-     * Tick all active enemies: AI decision → move → render → maybe shoot.
-     * Must be called on the JavaFX Application Thread.
-     */
-    public List<Bullet> tick(GameMap map) {
-        long now = System.currentTimeMillis();
-        List<Bullet> newBullets = new ArrayList<>();
-
-        for (Tank enemy : activeEnemies) {
-            if (!enemy.isAlive()) continue;
-
-            // AI: decide direction
-            long lastChange = lastDirectionChangeTimes.getOrDefault(enemy, 0L);
-            long updated = enemyAI.updateDirection(enemy, map, lastChange, now);
-            lastDirectionChangeTimes.put(enemy, updated);
-
-            // Move
-            enemyAI.tryMove(enemy, map);
-
-            // Render
-            Rectangle view = enemyViews.get(enemy);
-            if (view != null) {
-                tankRenderer.syncEnemyToView(enemy, view);
+            // Prefer central spawn pad for the 2x2 Mega-Boss
+            if (nextType.isBoss() && spawnPositions.size() >= 2) {
+                pad = spawnPositions.get(spawnPositions.size() / 2);
             }
 
-            // Shoot
-            if (enemyAI.shouldShoot(enemy)) {
-                enemy.recordShot();
-                Bullet bullet = Bullet.fromTank(enemy);
-                newBullets.add(bullet);
+            double[] xy = resolveSpawnPixel(pad, nextType, map);
+            GridPos effectivePad = GridPos.fromPixel(xy[0], xy[1]);
+
+            if (collisionDetector.isSpawnAreaClear(xy[0], xy[1], nextType.getSizePx(), existingTanks)) {
+                if (portalLeadTimeMs > 0L) {
+                    pendingSpawn = new PendingSpawn(
+                        effectivePad, nextType, bonus, nowMs, nowMs + portalLeadTimeMs
+                    );
+                    return Optional.empty();
+                }
+
+                return Optional.of(instantiateEnemy(xy[0], xy[1], nextType, bonus, nowMs));
             }
         }
 
+        return Optional.empty();
+    }
+
+    private double[] resolveSpawnPixel(GridPos pad, EnemyType type, GameMap map) {
+        if (!type.isBoss()) {
+            return new double[]{pad.pixelX() + 1, pad.pixelY() + 1};
+        }
+        int gridSize = map != null ? map.getGridSize() : GameConfig.GRID_SIZE;
+        int clampedCol = Math.clamp(pad.col(), 0, Math.max(0, gridSize - 2));
+        int clampedRow = Math.clamp(pad.row(), 0, Math.max(0, gridSize - 2));
+
+        if (map != null) {
+            // Find nearest unobstructed 2x2 plaza near top of map if pad is tight
+            int[] tryCols = {clampedCol, Math.max(0, clampedCol - 1), Math.min(gridSize - 2, clampedCol + 1), gridSize / 2 - 1};
+            for (int r = clampedRow; r <= Math.min(2, gridSize - 2); r++) {
+                for (int c : tryCols) {
+                    double cx = c * GameConfig.CELL_SIZE + 2;
+                    double cy = r * GameConfig.CELL_SIZE + 2;
+                    if (collisionDetector.canTankOccupy(cx, cy, type.getSizePx(), map)) {
+                        return new double[]{cx, cy};
+                    }
+                }
+            }
+        }
+        return new double[]{clampedCol * GameConfig.CELL_SIZE + 2, clampedRow * GameConfig.CELL_SIZE + 2};
+    }
+
+    private Tank instantiateEnemy(
+            double x, double y, EnemyType type, boolean bonusCarrier, long nowMs) {
+        Tank enemy = Tank.createEnemy(x, y, type, bonusCarrier);
+        enemy.recordShot(nowMs - enemy.getShotCooldownMs() / 2);
+
+        activeEnemies.add(enemy);
+        lastDirectionChangeTimes.put(enemy, nowMs);
+        totalSpawned++;
+        lastSpawnTimeMs = nowMs;
+        return enemy;
+    }
+
+    public static EnemyType selectEnemyTypeForWave(int stageLevel, int waveOrdinal) {
+        if (isBossStage(stageLevel) && waveOrdinal == 0) {
+            return EnemyType.BOSS;
+        }
+        int difficulty = stageLevel * 2 + waveOrdinal;
+        if (difficulty < 2) {
+            return EnemyType.BASIC;
+        }
+        if (difficulty < 5) {
+            return (waveOrdinal % 2 == 0) ? EnemyType.BASIC : EnemyType.FAST;
+        }
+        if (difficulty < 9) {
+            return switch (waveOrdinal % 4) {
+                case 0 -> EnemyType.BASIC;
+                case 1 -> EnemyType.FAST;
+                case 2 -> EnemyType.SNIPER;
+                default -> EnemyType.HEAVY;
+            };
+        }
+        return switch (waveOrdinal % 4) {
+            case 0 -> EnemyType.FAST;
+            case 1 -> EnemyType.SNIPER;
+            default -> EnemyType.HEAVY;
+        };
+    }
+
+    public List<Bullet> tick(GameMap map, long nowMs, Collection<Tank> allLivingTanks) {
+        if (isFrozen(nowMs)) {
+            return List.of();
+        }
+
+        List<Bullet> newBullets = new ArrayList<>();
+        for (Tank enemy : activeEnemies) {
+            if (!enemy.isAlive()) {
+                continue;
+            }
+
+            long lastChange = lastDirectionChangeTimes.getOrDefault(enemy, 0L);
+            long updated = enemyAI.updateDirection(enemy, map, allLivingTanks, lastChange, nowMs);
+            lastDirectionChangeTimes.put(enemy, updated);
+
+            enemyAI.tryMove(enemy, map, allLivingTanks);
+
+            if (enemyAI.shouldShoot(enemy, map, allLivingTanks, nowMs)) {
+                enemy.recordShot(nowMs);
+                newBullets.addAll(enemy.fireProjectiles());
+            }
+        }
         return newBullets;
     }
 
-    /**
-     * Remove a dead enemy from the game.
-     * Must be called on the JavaFX Application Thread.
-     */
-    public void removeEnemy(Tank enemy, AnchorPane gamePane) {
+    public Optional<Tank> getActiveBoss() {
+        for (Tank enemy : activeEnemies) {
+            if (enemy.isAlive() && enemy.isBoss()) {
+                return Optional.of(enemy);
+            }
+        }
+        return Optional.empty();
+    }
+
+    public void freezeUntil(long untilMs) {
+        this.frozenUntilMs = Math.max(this.frozenUntilMs, untilMs);
+    }
+
+    public boolean isFrozen(long nowMs) {
+        return nowMs < frozenUntilMs;
+    }
+
+    public long getRemainingFreezeMs(long nowMs) {
+        return Math.max(0L, frozenUntilMs - nowMs);
+    }
+
+    public void removeEnemy(Tank enemy) {
         enemy.kill();
         activeEnemies.remove(enemy);
-        Rectangle view = enemyViews.remove(enemy);
         lastDirectionChangeTimes.remove(enemy);
-        if (view != null) {
-            view.setVisible(false);
-            gamePane.getChildren().remove(view);
-        }
-        log.info("Enemy destroyed. Active: {}, Remaining: {}",
-                activeEnemies.size(), GameConfig.TOTAL_ENEMIES_PER_LEVEL - totalSpawned + activeEnemies.size());
+    }
+
+    public Optional<PendingSpawn> getPendingSpawn() {
+        return Optional.ofNullable(pendingSpawn);
     }
 
     public List<Tank> getActiveEnemies() {
-        return activeEnemies;
+        return Collections.unmodifiableList(activeEnemies);
     }
 
+    public int getTotalSpawned() { return totalSpawned; }
+    public int getTotalEnemiesTarget() { return totalEnemiesTarget; }
+
     public int getRemainingCount() {
-        return GameConfig.TOTAL_ENEMIES_PER_LEVEL - totalSpawned + activeEnemies.size();
+        return Math.max(0, totalEnemiesTarget - totalSpawned + activeEnemies.size());
     }
 
     public boolean allEnemiesDefeated() {
-        return totalSpawned >= GameConfig.TOTAL_ENEMIES_PER_LEVEL && activeEnemies.isEmpty();
+        return totalSpawned >= totalEnemiesTarget
+            && activeEnemies.isEmpty()
+            && pendingSpawn == null;
     }
 }

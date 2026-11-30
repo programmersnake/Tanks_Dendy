@@ -1,29 +1,161 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
 <?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.VBox?>
 <?import javafx.scene.shape.Rectangle?>
-<?import javafx.scene.text.Font?>
-<?import java.util.ArrayList?>
 
-<AnchorPane fx:id="gamePane" onKeyPressed="#keyPressed" prefHeight="400.0" prefWidth="600.0" xmlns="http://javafx.com/javafx/11.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.dkostin.dendy.controller.MapEditorController">
-
+<AnchorPane fx:id="gamePane"
+            focusTraversable="true"
+            maxHeight="600.0"
+            maxWidth="820.0"
+            minHeight="600.0"
+            minWidth="820.0"
+            onKeyPressed="#keyPressed"
+            prefHeight="600.0"
+            prefWidth="820.0"
+            style="-fx-background-color: #000000;"
+            xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.dkostin.dendy.controller.MapEditorController">
     <children>
-        <AnchorPane focusTraversable="true" prefHeight="600.0" prefWidth="600.0" style="-fx-background-color: #000000;">
+        <!-- Strictly locked 600x600 Viewport hosting unmanaged scaled 13x13 / 15x15 / 19x19 Map Canvas -->
+        <AnchorPane fx:id="editorViewportPane"
+                    maxHeight="600.0"
+                    maxWidth="600.0"
+                    minHeight="600.0"
+                    minWidth="600.0"
+                    prefHeight="600.0"
+                    prefWidth="600.0"
+                    style="-fx-background-color: #101010;">
             <children>
-                <Rectangle fx:id="tankFirstPlayer" arcHeight="5.0" arcWidth="5.0" fill="#1f93ff96" height="38.0" layoutX="160.0" layoutY="560.0" stroke="#b20c0c00" strokeType="OUTSIDE" width="38.0" />
-                <Rectangle fx:id="tankSecondPlayer" arcHeight="5.0" arcWidth="5.0" fill="#1f93ff96" height="40.0" layoutX="400.0" layoutY="560.0" stroke="#b20c0c00" strokeType="OUTSIDE" width="40.0" />
+                <Pane fx:id="canvasPane" managed="false" style="-fx-background-color: #101010;" />
             </children>
         </AnchorPane>
-        <AnchorPane layoutX="600.0" prefHeight="600.0" prefWidth="200.0" style="-fx-background-color: GRAY;">
-         <children>
-            <Button layoutX="20.0" layoutY="242.0" mnemonicParsing="false" onMouseClicked="#saveMap" focusTraversable="false" prefHeight="70.0" prefWidth="174.0" text="Save">
-               <font>
-                  <Font name="Eras Demi ITC" size="40.0" />
-               </font>
-            </Button>
-         </children></AnchorPane>
 
-        </children>
+        <!-- 220x600 Editor Sidebar -->
+        <VBox layoutX="600.0"
+              prefHeight="600.0"
+              prefWidth="220.0"
+              spacing="8.0"
+              style="-fx-background-color: #2b2b2b; -fx-padding: 12 14; -fx-border-color: #4a4a4a; -fx-border-width: 0 0 0 2;">
+            <children>
+                <Label fx:id="editorTitleLabel"
+                       style="-fx-text-fill: #ffcc00; -fx-font-family: 'Monospaced'; -fx-font-size: 16px; -fx-font-weight: bold;"
+                       text="CUSTOM MAP EDITOR" />
 
+                <!-- Preset Map Sizes: Small (13x13), Medium (15x15), Large (19x19) -->
+                <VBox spacing="4.0">
+                    <children>
+                        <Label style="-fx-text-fill: #cccccc; -fx-font-family: 'Monospaced'; -fx-font-size: 11px; -fx-font-weight: bold;"
+                               text="MAP SIZE PRESET" />
+                        <HBox spacing="5.0">
+                            <children>
+                                <Button fx:id="sizeSmallBtn"
+                                        focusTraversable="false"
+                                        maxWidth="Infinity"
+                                        onAction="#onSelectSmallSize"
+                                        style="-fx-font-family: 'Monospaced'; -fx-font-size: 11px; -fx-font-weight: bold;"
+                                        text="13x13" HBox.hgrow="ALWAYS" />
+                                <Button fx:id="sizeMediumBtn"
+                                        focusTraversable="false"
+                                        maxWidth="Infinity"
+                                        onAction="#onSelectMediumSize"
+                                        style="-fx-font-family: 'Monospaced'; -fx-font-size: 11px; -fx-font-weight: bold;"
+                                        text="15x15" HBox.hgrow="ALWAYS" />
+                                <Button fx:id="sizeLargeBtn"
+                                        focusTraversable="false"
+                                        maxWidth="Infinity"
+                                        onAction="#onSelectLargeSize"
+                                        style="-fx-font-family: 'Monospaced'; -fx-font-size: 11px; -fx-font-weight: bold;"
+                                        text="19x19" HBox.hgrow="ALWAYS" />
+                            </children>
+                        </HBox>
+                    </children>
+                </VBox>
+
+                <!-- Active Brush Preview -->
+                <HBox alignment="CENTER_LEFT" spacing="10.0" style="-fx-background-color: #1c1c1c; -fx-padding: 7; -fx-background-radius: 4;">
+                    <children>
+                        <Rectangle fx:id="activeBrushPreview" height="30.0" stroke="#ffffff" width="30.0" />
+                        <VBox spacing="2.0">
+                            <children>
+                                <Label style="-fx-text-fill: #aaaaaa; -fx-font-family: 'Monospaced'; -fx-font-size: 10px;"
+                                       text="ACTIVE BRUSH" />
+                                <Label fx:id="activeBrushLabel"
+                                       style="-fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-size: 12px; -fx-font-weight: bold;"
+                                       text="Brick" />
+                            </children>
+                        </VBox>
+                    </children>
+                </HBox>
+
+                <!-- Clickable 12-Tile Palette -->
+                <Label style="-fx-text-fill: #cccccc; -fx-font-family: 'Monospaced'; -fx-font-size: 11px; -fx-font-weight: bold;"
+                       text="PALETTE (Click or 1-0/-/=)" />
+                <FlowPane fx:id="palettePane" hgap="5.0" prefWrapLength="192.0" vgap="5.0" />
+
+                <Label fx:id="statusLabel"
+                       prefHeight="38.0"
+                       style="-fx-text-fill: #ffd166; -fx-font-family: 'Monospaced'; -fx-font-size: 11px;"
+                       text="Saved maps appear under Custom Maps!"
+                       wrapText="true" />
+
+                <!-- Shareable Stage Codes (Clipboard Export / Import) -->
+                <HBox spacing="5.0">
+                    <children>
+                        <Button focusTraversable="false"
+                                maxWidth="Infinity"
+                                onAction="#copyShareCode"
+                                style="-fx-background-color: #3a506b; -fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-size: 10px; -fx-font-weight: bold;"
+                                text="Copy Code (C)" HBox.hgrow="ALWAYS" />
+                        <Button focusTraversable="false"
+                                maxWidth="Infinity"
+                                onAction="#pasteShareCode"
+                                style="-fx-background-color: #5c4d7d; -fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-size: 10px; -fx-font-weight: bold;"
+                                text="Paste Code (V)" HBox.hgrow="ALWAYS" />
+                    </children>
+                </HBox>
+
+                <!-- Actions -->
+                <VBox spacing="5.0">
+                    <children>
+                        <Button focusTraversable="false"
+                                maxWidth="Infinity"
+                                onAction="#saveAndPlay"
+                                style="-fx-background-color: #2d6a4f; -fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-weight: bold;"
+                                text="Save &amp; Play (1P)" />
+                        <Button fx:id="saveBtn"
+                                focusTraversable="false"
+                                maxWidth="Infinity"
+                                onAction="#saveMap"
+                                style="-fx-background-color: #3d5a80; -fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-weight: bold;"
+                                text="Save to Custom Maps" />
+                        <Button fx:id="saveAsNewBtn"
+                                focusTraversable="false"
+                                managed="false"
+                                maxWidth="Infinity"
+                                onAction="#saveAsNewMap"
+                                style="-fx-background-color: #4a4e69; -fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-weight: bold;"
+                                text="Save As New Custom"
+                                visible="false" />
+                        <Button focusTraversable="false"
+                                maxWidth="Infinity"
+                                onAction="#resetTemplate"
+                                style="-fx-background-color: #444444; -fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-weight: bold;"
+                                text="Reset Template" />
+                        <Button focusTraversable="false"
+                                maxWidth="Infinity"
+                                onAction="#backToMenu"
+                                style="-fx-background-color: #5a2d2d; -fx-text-fill: #ffffff; -fx-font-family: 'Monospaced'; -fx-font-weight: bold;"
+                                text="Cancel (Esc)" />
+                    </children>
+                </VBox>
+            </children>
+        </VBox>
+    </children>
 </AnchorPane>

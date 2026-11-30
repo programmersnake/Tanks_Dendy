@@ -1,18 +1,16 @@
-HELP.md
+# Build outputs
 target/
-**/*.csv
-**/*model*.zip
-**/*MODEL*.zip
-!**/prices-split-adjusted*.csv
-!.mvn/wrapper/maven-wrapper.jar
-/.mvn/
-/mvnw
-mvnw.cmd
-.~lock.result.csv#
-!**/src/main/**/target/
-!**/src/test/**/target/
+out/
+build/
+dist/
 
-### STS ###
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# Eclipse / STS
 .apt_generated
 .classpath
 .factorypath
@@ -21,26 +19,18 @@ mvnw.cmd
 .springBeans
 .sts4-cache
 
-### IntelliJ IDEA ###
-.idea
-/.idea/
-*.iws
-*.iml
-*.ipr
-*.xml
-
-### NetBeans ###
+# NetBeans
 /nbproject/private/
 /nbbuild/
-/dist/
 /nbdist/
 /.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
 
-### VS Code ###
+# VS Code
 .vscode/
 
-### custom
+# macOS / OS
+.DS_Store
+Thumbs.db
+
+# Local tooling
 /.project_cartographer/

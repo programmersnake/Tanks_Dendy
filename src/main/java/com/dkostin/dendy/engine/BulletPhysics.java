@@ -2,9 +2,11 @@ package com.dkostin.dendy.engine;
 
 import com.dkostin.dendy.model.*;
 
+import java.util.List;
+
 /**
- * Bullet physics: movement, collision resolution, and tile damage.
- * Pure logic — no JavaFX dependency.
+ * Bullet physics: movement, dynamic map-size boundary checking, seam-spanning sub-brick
+ * chipping, steel armor checks, and base destruction. Pure logic — no JavaFX dependency.
  */
 public class BulletPhysics {
 
@@ -14,17 +16,6 @@ public class BulletPhysics {
         this.collisionDetector = collisionDetector;
     }
 
-    /**
-     * Result of processing one bullet tick.
-     *
-     * @param hit             true if bullet collided with something
-     * @param hitTile         what tile was hit (null for boundary)
-     * @param gridCol         grid column of hit tile
-     * @param gridRow         grid row of hit tile
-     * @param tileDestroyed   true if the tile was completely destroyed (health → 0)
-     * @param remainingHealth remaining health of the hit tile (for partial erosion rendering)
-     * @param gameOver        true if bird was destroyed
-     */
     public record BulletImpact(
         boolean hit,
         TileType hitTile,
@@ -32,65 +23,96 @@ public class BulletPhysics {
         int gridRow,
         boolean tileDestroyed,
         int remainingHealth,
-        boolean gameOver
+        boolean gameOver,
+        List<GridPos> affectedCells
     ) {
-        public static final BulletImpact NO_HIT = new BulletImpact(false, null, -1, -1, false, -1, false);
+        public static final BulletImpact NO_HIT =
+            new BulletImpact(false, null, -1, -1, false, -1, false, List.of());
     }
 
-    /**
-     * Process one tick for a bullet: move it, check collisions, return impact result.
-     */
+    public BulletImpact processTick(Bullet bullet, GameMap map) {
+        return processTick(bullet, map, bullet.getPower());
+    }
+
     public BulletImpact processTick(Bullet bullet, GameMap map, int tankPower) {
         bullet.move();
 
-        // Boundary check
-        if (bullet.isOutOfBounds()) {
+        if (bullet.isOutOfBounds(map.getPixelSize())) {
             bullet.kill();
-            return new BulletImpact(true, null, -1, -1, false, -1, false);
+            return new BulletImpact(true, null, -1, -1, false, -1, false, List.of());
         }
 
-        // Tile collision check
-        TileType hitTile = collisionDetector.checkBulletCollision(bullet, map);
-        if (hitTile == null) {
+        List<GridPos> hitCells = collisionDetector.findBulletHitCells(bullet, map);
+        if (hitCells.isEmpty()) {
             return BulletImpact.NO_HIT;
         }
 
-        int[] gridPos = collisionDetector.getBulletGridPos(bullet);
-        int col = gridPos[0];
-        int row = gridPos[1];
+        GridPos primaryPos = hitCells.get(0);
+        TileType primaryTile = map.getTileAt(primaryPos.col(), primaryPos.row());
 
-        boolean destroyed = false;
-        int remainingHealth = -1;
+        boolean primaryDestroyed = false;
+        int primaryRemainingHealth = -1;
         boolean gameOver = false;
 
-        switch (hitTile) {
-            case METAL -> {
-                if (tankPower >= GameConfig.POWER_TO_DESTROY_METAL) {
-                    map.setTileAt(col, row, TileType.EMPTY);
-                    destroyed = true;
+        for (int i = 0; i < hitCells.size(); i++) {
+            GridPos cell = hitCells.get(i);
+            int col = cell.col();
+            int row = cell.row();
+            TileType tile = map.getTileAt(col, row);
+
+            boolean destroyed = false;
+            int remaining = -1;
+
+            switch (tile) {
+                case METAL -> {
+                    if (tankPower >= GameConfig.POWER_TO_DESTROY_METAL) {
+                        map.setTileAt(col, row, TileType.EMPTY);
+                        destroyed = true;
+                    }
                 }
-                bullet.kill();
-            }
-            case BLOCKS -> {
-                if (tankPower >= GameConfig.POWER_TO_DESTROY_METAL) {
-                    // High power: instant destroy
-                    map.setTileAt(col, row, TileType.EMPTY);
-                    destroyed = true;
-                    remainingHealth = 0;
-                } else {
-                    // Normal power: damage by 1 HP
-                    remainingHealth = map.damageAt(col, row);
-                    destroyed = (remainingHealth == 0);
+                case BLOCKS -> {
+                    if (tankPower >= GameConfig.POWER_TO_DESTROY_METAL) {
+                        map.setTileAt(col, row, TileType.EMPTY);
+                        destroyed = true;
+                        remaining = 0;
+                    } else {
+                        remaining = map.damageAt(
+                            col, row, bullet.getDirection(), bullet.getX(), bullet.getY()
+                        );
+                        destroyed = (remaining == 0);
+                    }
                 }
-                bullet.kill();
+                case BRIDGE -> {
+                    int dmg = tankPower >= GameConfig.POWER_TO_DESTROY_METAL
+                        ? GameConfig.BRIDGE_MAX_HEALTH
+                        : 1;
+                    remaining = map.damageBridgeAt(col, row, dmg);
+                    destroyed = (remaining == 0); // Collapsed into WATER!
+                }
+                case BIRD -> {
+                    map.destroyBaseAt(col, row);
+                    destroyed = true;
+                    gameOver = true;
+                }
+                default -> {}
             }
-            case BIRD -> {
-                gameOver = true;
-                bullet.kill();
+
+            if (i == 0) {
+                primaryDestroyed = destroyed;
+                primaryRemainingHealth = remaining;
             }
-            default -> bullet.kill();
         }
 
-        return new BulletImpact(true, hitTile, col, row, destroyed, remainingHealth, gameOver);
+        bullet.kill();
+        return new BulletImpact(
+            true,
+            primaryTile,
+            primaryPos.col(),
+            primaryPos.row(),
+            primaryDestroyed,
+            primaryRemainingHealth,
+            gameOver,
+            List.copyOf(hitCells)
+        );
     }
 }

@@ -7,80 +7,85 @@ import static org.junit.jupiter.api.Assertions.*;
 class TankTest {
 
     @Test
-    void createPlayerHasDefaults() {
-        Tank tank = Tank.createPlayer(100, 200);
-        assertEquals(100, tank.getX());
-        assertEquals(200, tank.getY());
-        assertEquals(Direction.UP, tank.getDirection());
-        assertEquals(GameConfig.DEFAULT_PLAYER_SPEED, tank.getSpeed());
-        assertEquals(GameConfig.DEFAULT_PLAYER_POWER, tank.getPower());
-        assertTrue(tank.isAlive());
+    void createPlayerHasDefaultsForPlayer1AndPlayer2() {
+        Tank p1 = Tank.createPlayer(100, 200, PlayerId.PLAYER_1);
+        Tank p2 = Tank.createPlayer(300, 200, PlayerId.PLAYER_2);
+
+        assertEquals(PlayerId.PLAYER_1, p1.getPlayerId());
+        assertEquals(PlayerId.PLAYER_2, p2.getPlayerId());
+        assertEquals(0, p1.getUpgradeTier());
+        assertEquals(GameConfig.DEFAULT_PLAYER_POWER, p1.getPower());
+        assertTrue(p1.isAlive());
     }
 
     @Test
-    void createEnemyHasEnemyDefaults() {
-        Tank enemy = Tank.createEnemy(100, 200);
-        assertEquals(100, enemy.getX());
-        assertEquals(200, enemy.getY());
-        assertEquals(Direction.DOWN, enemy.getDirection());
-        assertEquals(GameConfig.ENEMY_SPEED, enemy.getSpeed());
-        assertEquals(GameConfig.ENEMY_POWER, enemy.getPower());
-        assertTrue(enemy.isAlive());
+    void enemyArchetypesCarryDistinctStatsAndMultiHitArmor() {
+        Tank basic = Tank.createEnemy(0, 0, EnemyType.BASIC, false);
+        Tank fast = Tank.createEnemy(0, 0, EnemyType.FAST, false);
+        Tank sniper = Tank.createEnemy(0, 0, EnemyType.SNIPER, true);
+        Tank heavy = Tank.createEnemy(0, 0, EnemyType.HEAVY, false);
+
+        assertTrue(fast.getSpeed() > basic.getSpeed());
+        assertTrue(sniper.getBulletSpeed() > basic.getBulletSpeed());
+        assertTrue(sniper.getShotCooldownMs() < basic.getShotCooldownMs());
+        assertTrue(sniper.isBonusCarrier());
+
+        // Heavy takes 4 hits to destroy
+        assertEquals(4, heavy.getHitPoints());
+        assertEquals(3, heavy.applyDamage(1));
+        assertTrue(heavy.isAlive());
+        assertEquals(2, heavy.applyDamage(1));
+        assertEquals(1, heavy.applyDamage(1));
+        assertEquals(0, heavy.applyDamage(1));
+        assertFalse(heavy.isAlive());
     }
 
     @Test
-    void applyMoveUpdatesPosition() {
+    void starPromotionAndKillXpUnlockSteelPiercingAndReactiveArmor() {
         Tank tank = Tank.createPlayer(100, 100);
-        tank.setDirection(Direction.RIGHT);
-        tank.applyMove();
-        assertEquals(100 + GameConfig.DEFAULT_PLAYER_SPEED, tank.getX());
-        assertEquals(100, tank.getY());
+
+        // 3 enemy kills -> automatic promotion to 1★
+        assertFalse(tank.recordEnemyKillForXp());
+        assertFalse(tank.recordEnemyKillForXp());
+        assertTrue(tank.recordEnemyKillForXp());
+        assertEquals(1, tank.getUpgradeTier());
+        assertTrue(tank.getBulletSpeed() > GameConfig.DEFAULT_BULLET_SPEED);
+
+        // Promote to 2★ (rapid fire) and 3★ (steel-piercing + reactive armor)
+        assertTrue(tank.promoteUpgradeTier());
+        assertEquals(2, tank.getUpgradeTier());
+        assertTrue(tank.promoteUpgradeTier());
+        assertEquals(3, tank.getUpgradeTier());
+        assertEquals(GameConfig.POWER_TO_DESTROY_METAL, tank.getPower());
+        assertFalse(tank.promoteUpgradeTier(), "Cannot exceed MAX_UPGRADE_TIER");
+
+        // Taking a hit at 3★ steps down to 2★ instead of killing the tank!
+        int remainingHp = tank.applyDamage(1);
+        assertTrue(remainingHp > 0 && tank.isAlive());
+        assertEquals(2, tank.getUpgradeTier());
     }
 
     @Test
-    void undoMoveRevertsPosition() {
-        Tank tank = Tank.createPlayer(100, 100);
-        tank.setDirection(Direction.DOWN);
-        tank.applyMove();
-        tank.undoMove();
-        assertEquals(100, tank.getX());
-        assertEquals(100, tank.getY());
-    }
-
-    @Test
-    void canShootRespectsColdown() {
+    void canShootUsesDeterministicSimulationClock() {
         Tank tank = Tank.createPlayer(0, 0);
-        assertTrue(tank.canShoot(), "Should be able to shoot initially");
-        tank.recordShot();
-        assertFalse(tank.canShoot(), "Should not be able to shoot immediately after");
+        assertTrue(tank.canShoot(0L));
+
+        tank.recordShot(1000L);
+        assertFalse(tank.canShoot(1000L));
+        assertFalse(tank.canShoot(1000L + GameConfig.DEFAULT_SHOT_COOLDOWN_MS - 1));
+        assertTrue(tank.canShoot(1000L + GameConfig.DEFAULT_SHOT_COOLDOWN_MS));
     }
 
     @Test
-    void deadTankCannotShoot() {
-        Tank tank = Tank.createPlayer(0, 0);
+    void respawnResetsUpgradeTierAndGrantsTemporaryShield() {
+        Tank tank = Tank.createPlayer(300, 300);
+        tank.setUpgradeTier(2);
         tank.kill();
-        assertFalse(tank.canShoot());
-        assertFalse(tank.isAlive());
-    }
+        tank.respawn(161, 561, Direction.UP, 2500L);
 
-    @Test
-    void nextXYDoesNotMutatePosition() {
-        Tank tank = Tank.createPlayer(100, 100);
-        tank.setDirection(Direction.LEFT);
-        double nx = tank.nextX();
-        double ny = tank.nextY();
-        assertEquals(100, tank.getX());
-        assertEquals(100, tank.getY());
-        assertEquals(100 - GameConfig.DEFAULT_PLAYER_SPEED, nx);
-        assertEquals(100, ny);
-    }
-
-    @Test
-    void moveUpDecreasesY() {
-        Tank tank = Tank.createPlayer(200, 200);
-        tank.setDirection(Direction.UP);
-        tank.applyMove();
-        assertEquals(200 - GameConfig.DEFAULT_PLAYER_SPEED, tank.getY());
-        assertEquals(200, tank.getX());
+        assertTrue(tank.isAlive());
+        assertEquals(0, tank.getUpgradeTier());
+        assertTrue(tank.isShielded(2499L));
+        assertFalse(tank.isShielded(2500L));
     }
 }
