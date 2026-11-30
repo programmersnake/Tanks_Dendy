@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Builds a standalone native desktop installer (.dmg on macOS, .deb on Linux, or app-image)
-# with a custom stripped JRE via JDK 25 jlink + jpackage.
+# Builds a portable standalone desktop application (jpackage --type app-image)
+# with a custom bundled Java 25 runtime and packages it into a ready-to-run .zip archive:
+#   - macOS : target/dist/TanksDendy-macOS-<version>.zip  (extract -> TanksDendy-macOS.app)
+#   - Linux : target/dist/TanksDendy-Linux-<version>.zip  (extract -> TanksDendy-Linux/bin/TanksDendy)
 #
 # Usage:
 #   ./scripts/package-native.sh [version]
 # Environment overrides:
-#   MVN_BIN       - path to mvn executable (defaults to "mvn")
-#   PACKAGE_TYPE  - dmg | pkg | deb | rpm | app-image (auto-detected by OS if unset)
+#   MVN_BIN - path to mvn executable (defaults to "mvn")
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
@@ -16,9 +17,11 @@ cd "${PROJECT_ROOT}"
 
 MVN_CMD="${MVN_BIN:-mvn}"
 RAW_VERSION="${1:-${APP_VERSION:-1.0.0}}"
-# Strip leading 'v' and any '-SNAPSHOT' suffix so macOS/Linux jpackage accepts MAJOR.MINOR.PATCH
+# Strip leading 'v' and any '-SNAPSHOT' suffix so jpackage receives clean numeric version (e.g. 1.0 -> 1.0.0)
 CLEAN_VERSION="$(echo "${RAW_VERSION#v}" | sed -E 's/-.*$//')"
-if [[ ! "${CLEAN_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+if [[ "${CLEAN_VERSION}" =~ ^[0-9]+$ ]]; then
+    CLEAN_VERSION="${CLEAN_VERSION}.0.0"
+elif [[ "${CLEAN_VERSION}" =~ ^[0-9]+\.[0-9]+$ ]]; then
     CLEAN_VERSION="${CLEAN_VERSION}.0"
 fi
 
@@ -29,15 +32,22 @@ else
 fi
 
 OS_NAME="$(uname -s)"
-if [[ -z "${PACKAGE_TYPE:-}" ]]; then
-    case "${OS_NAME}" in
-        Darwin*) PACKAGE_TYPE="dmg" ;;
-        Linux*)  PACKAGE_TYPE="deb" ;;
-        *)       PACKAGE_TYPE="app-image" ;;
-    esac
-fi
+APP_NAME="TanksDendy"
+EXTRA_ARGS=()
 
-echo "==> [1/3] Building modular JAR & staging runtime modules (version ${CLEAN_VERSION})..."
+case "${OS_NAME}" in
+    Darwin*)
+        ICON_PATH="${PROJECT_ROOT}/packaging/icons/icon.icns"
+        OUTPUT_NAME="TanksDendy-macOS"
+        EXTRA_ARGS+=(--mac-package-identifier "com.dkostin.tanksdendy")
+        ;;
+    *)
+        ICON_PATH="${PROJECT_ROOT}/packaging/icons/icon.png"
+        OUTPUT_NAME="TanksDendy-Linux"
+        ;;
+esac
+
+echo "==> [1/4] Building modular JAR & staging runtime modules (version ${CLEAN_VERSION})..."
 "${MVN_CMD}" -B clean package -Pjpackage-prep -DskipTests
 
 MODS_DIR="${PROJECT_ROOT}/target/jpackage-mods"
@@ -51,15 +61,10 @@ find "${MODS_DIR}" -name 'javafx-*.jar' -size -2k -delete
 # Copy the compiled modular application JAR into the module path
 cp "${PROJECT_ROOT}"/target/Tanks_Dendi-*.jar "${MODS_DIR}/"
 
-EXTRA_ARGS=()
-if [[ "${OS_NAME}" == "Linux"* && "${PACKAGE_TYPE}" == "deb" ]]; then
-    EXTRA_ARGS+=(--linux-package-name "tanks-dendy" --linux-shortcut)
-fi
-
-echo "==> [2/3] Running jpackage (--type ${PACKAGE_TYPE})..."
+echo "==> [2/4] Running jpackage (--type app-image)..."
 "${JPACKAGE_BIN}" \
-    --type "${PACKAGE_TYPE}" \
-    --name "Tanks Dendy" \
+    --type "app-image" \
+    --name "${APP_NAME}" \
     --app-version "${CLEAN_VERSION}" \
     --vendor "Tanks Dendy" \
     --description "Retro 8-bit Battle City / Tanks 1990 Arcade Game (1P, 2P Co-op, 30 Stages & Editor)" \
@@ -68,7 +73,23 @@ echo "==> [2/3] Running jpackage (--type ${PACKAGE_TYPE})..."
     --module "com.dkostin.dendy/com.dkostin.dendy.TanksApplication" \
     --add-modules "ch.qos.logback.classic" \
     --java-options "--enable-native-access=javafx.graphics" \
+    --icon "${ICON_PATH}" \
     ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 
-echo "==> [3/3] Native package created in ${DIST_DIR}:"
-ls -lh "${DIST_DIR}"
+echo "==> [3/4] Smoke-checking generated native launcher & creating portable .zip archive..."
+cd "${DIST_DIR}"
+ZIP_NAME="${OUTPUT_NAME}-${CLEAN_VERSION}.zip"
+
+if [[ "${OS_NAME}" == "Darwin"* ]]; then
+    mv "${APP_NAME}.app" "${OUTPUT_NAME}.app"
+    test -x "${OUTPUT_NAME}.app/Contents/MacOS/${APP_NAME}"
+    # ditto preserves macOS .app bundle symlinks inside Contents/runtime cleanly
+    ditto -c -k --keepParent "${OUTPUT_NAME}.app" "${ZIP_NAME}"
+else
+    mv "${APP_NAME}" "${OUTPUT_NAME}"
+    test -x "${OUTPUT_NAME}/bin/${APP_NAME}"
+    zip -ryq "${ZIP_NAME}" "${OUTPUT_NAME}"
+fi
+
+echo "==> [4/4] Portable release archive ready: ${DIST_DIR}/${ZIP_NAME}"
+ls -lh "${DIST_DIR}/${ZIP_NAME}"

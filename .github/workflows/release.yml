@@ -1,4 +1,4 @@
-name: Release Native Installers
+name: Release Portable Apps
 
 on:
   push:
@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Installer version (e.g. 1.0.0)'
+        description: 'Release version (e.g. 1.0.0)'
         required: false
         default: '1.0.0'
 
@@ -16,91 +16,121 @@ permissions:
 
 jobs:
   verify:
-    name: Verify Test Suite
+    name: Verify Test Suite (JDK 25)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
         with:
-          distribution: 'zulu'
+          distribution: 'temurin'
           java-version: '25'
           cache: 'maven'
-      - run: mvn -B clean test
 
-  package:
-    name: Package (${{ matrix.os }})
+      - name: Run full JUnit 5 test suite
+        run: mvn -B clean test
+
+  build-and-package:
+    name: Build Portable App on ${{ matrix.os }}
     needs: verify
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
-            package_type: dmg
-            artifact_name: tanks-dendy-macos-dmg
-          - os: ubuntu-latest
-            package_type: deb
-            artifact_name: tanks-dendy-linux-deb
           - os: windows-latest
-            package_type: msi
-            artifact_name: tanks-dendy-windows-msi
-    runs-on: ${{ matrix.os }}
+            artifact_name: TanksDendy-Windows
+          - os: macos-latest
+            artifact_name: TanksDendy-macOS
+          - os: ubuntu-latest
+            artifact_name: TanksDendy-Linux
+
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Azul Zulu JDK 25
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
-          distribution: 'zulu'
+          distribution: 'temurin'
           java-version: '25'
           cache: 'maven'
 
-      - name: Install Linux packaging tools
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y binutils fakeroot dpkg-dev
-
-      - name: Build native installer (macOS / Linux)
-        if: runner.os != 'Windows'
-        env:
-          PACKAGE_TYPE: ${{ matrix.package_type }}
-          APP_VERSION: ${{ github.event.inputs.version || github.ref_name }}
-        run: ./scripts/package-native.sh "${APP_VERSION}"
-
-      - name: Build native installer (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          APP_VERSION: ${{ github.event.inputs.version || github.ref_name }}
-        run: ./scripts/package-native.ps1 -AppVersion "$env:APP_VERSION" -PackageType "${{ matrix.package_type }}"
-
-      - name: Rename installer artifact with OS/arch clarity
+      - name: Resolve Release Version
+        id: version
         shell: bash
         run: |
-          shopt -s nullglob
-          for f in target/dist/*; do
-            echo "Built installer: $f"
-          done
+          if [[ -n "${{ github.event.inputs.version }}" ]]; then
+            RAW="${{ github.event.inputs.version }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            RAW="${GITHUB_REF_NAME}"
+          else
+            RAW="$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)"
+          fi
+          CLEAN="$(echo "${RAW#v}" | sed -E 's/-.*$//')"
+          if [[ "${CLEAN}" =~ ^[0-9]+$ ]]; then
+            CLEAN="${CLEAN}.0.0"
+          elif [[ "${CLEAN}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+            CLEAN="${CLEAN}.0"
+          fi
+          echo "app_version=${CLEAN}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved APP_VERSION=${CLEAN} from ${RAW}"
 
-      - name: Upload workflow artifact
+      - name: Build Portable App Archive (macOS / Linux)
+        if: runner.os != 'Windows'
+        run: ./scripts/package-native.sh "${{ steps.version.outputs.app_version }}"
+
+      - name: Build Portable App Archive (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/package-native.ps1 -AppVersion "${{ steps.version.outputs.app_version }}"
+
+      - name: Smoke-check portable bundle & zip artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          VER="${{ steps.version.outputs.app_version }}"
+          case "${RUNNER_OS}" in
+            Windows)
+              Launcher="target/dist/TanksDendy-Windows/TanksDendy.exe"
+              ZipFile="target/dist/TanksDendy-Windows-${VER}.zip"
+              ;;
+            macOS)
+              Launcher="target/dist/TanksDendy-macOS.app/Contents/MacOS/TanksDendy"
+              ZipFile="target/dist/TanksDendy-macOS-${VER}.zip"
+              ;;
+            *)
+              Launcher="target/dist/TanksDendy-Linux/bin/TanksDendy"
+              ZipFile="target/dist/TanksDendy-Linux-${VER}.zip"
+              ;;
+          esac
+          test -f "${Launcher}"
+          test -s "${ZipFile}"
+          ls -lh "${ZipFile}"
+
+      - name: Upload workflow zip artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact_name }}
-          path: target/dist/*
+          path: target/dist/*.zip
+          if-no-files-found: error
 
   publish:
     name: Publish GitHub Release
-    needs: package
+    needs: build-and-package
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
-      - name: Download all native installers
+      - name: Download all portable zip archives
         uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
 
-      - name: Create GitHub Release & attach installers
+      - name: Create GitHub Release & attach portable .zip apps
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
-          files: release-assets/*
+          files: release-assets/*.zip
