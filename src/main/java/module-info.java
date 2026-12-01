@@ -3,6 +3,8 @@ module com.dkostin.dendy {
 
     requires java.desktop;
     requires java.xml;
+    requires java.naming;
+    requires java.management;
 
     requires javafx.controls;
     requires javafx.graphics;
